@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>POKLATINO PVP — Torneos Pokémon TCG Pocket</title>
+  <style>
+    :root { --bg-dark: #090b10; --bg-card: #11151f; --neon-pink: #ff1e56; --neon-pink-glow: rgba(255, 30, 86, 0.35); --gold: #f5b014; --orange-lp: #ff9f1c; --cyan: #00e5ff; --purple-btn: #252038; --purple-border: #4a3f75; --text-main: #f3f4f6; --text-muted: #8b949e; --border-subtle: #1f2636; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { background: #050608; color: var(--text-main); font-family: system-ui, -apple-system, sans-serif; display: flex; justify-content: center; min-height: 100vh; }
+    .app-shell { width: 100%; max-width: 480px; background: var(--bg-dark); min-height: 100vh; position: relative; padding-bottom: 84px; border-left: 1px solid #161b26; border-right: 1px solid #161b26; }
+    .topbar { position: sticky; top: 0; z-index: 40; background: rgba(9, 11, 16, 0.94); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--border-subtle); }
+    .brand { font-weight: 900; font-size: 16px; letter-spacing: 1px; display: flex; gap: 4px; }
+    .brand .pink { color: var(--neon-pink); text-shadow: 0 0 10px var(--neon-pink-glow); }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-pill { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; }
+    .pill-green { background: rgba(16, 185, 129, 0.14); border: 1px solid #10b981; color: #34d399; }
+    .pill-gold { background: rgba(245, 176, 20, 0.14); border: 1px solid var(--gold); color: var(--gold); }
+    .btn-login { background: rgba(255, 30, 86, 0.12); border: 1.5px solid var(--neon-pink); color: #fff; font-size: 11px; font-weight: 800; padding: 7px 12px; border-radius: 20px; cursor: pointer; box-shadow: 0 0 12px var(--neon-pink-glow); }
+    .season-banner { margin: 12px; padding: 16px 14px; border-radius: 14px; background: radial-gradient(circle at top, rgba(255, 30, 86, 0.28), rgba(17, 21, 31, 0.95) 75%); border: 1px solid rgba(255, 30, 86, 0.35); text-align: center; }
+    .season-title { font-size: 16px; font-weight: 900; letter-spacing: 1.5px; margin-bottom: 6px; }
+    .season-desc { font-size: 12px; color: #cbd5e1; line-height: 1.4; }
+    .filter-box { margin: 0 12px 10px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 8px; }
+    .sub-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
+    .sub-tab { background: transparent; border: 1px solid transparent; color: var(--text-muted); font-size: 10px; font-weight: 700; padding: 8px 4px; border-radius: 9px; cursor: pointer; }
+    .sub-tab.active { background: rgba(0, 229, 255, 0.1); border-color: var(--cyan); color: #fff; }
+    .search-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-top: 1px solid var(--border-subtle); padding-top: 8px; }
+    .mini-action { background: #0c0f17; border: 1px solid var(--border-subtle); color: #94a3b8; font-size: 10px; font-weight: 700; padding: 7px; border-radius: 8px; text-align: center; cursor: pointer; }
+    .rules-bar { margin: 0 12px 12px; background: linear-gradient(90deg, rgba(245, 176, 20, 0.14), rgba(17, 21, 31, 0.95)); border: 1px solid rgba(245, 176, 20, 0.4); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+    .rules-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .rules-title { font-size: 11px; font-weight: 800; color: var(--gold); }
+    .rules-link { font-size: 10px; font-weight: 800; color: var(--cyan); white-space: nowrap; }
+    .rules-body { display: none; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(245, 176, 20, 0.2); font-size: 11.5px; color: #d1d5db; line-height: 1.5; }
+    .rules-bar.open .rules-body { display: block; }
+    .table-head { display: flex; justify-content: space-between; padding: 6px 16px; font-size: 10px; font-weight: 700; color: var(--text-muted); }
+    .rank-list { padding: 0 12px; display: flex; flex-direction: column; gap: 8px; }
+    .rank-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; overflow: hidden; }
+    .rank-card.top-1 { background: linear-gradient(90deg, rgba(245, 176, 20, 0.16), var(--bg-card) 55%); border-color: rgba(245, 176, 20, 0.45); }
+    .rank-main { display: flex; align-items: center; padding: 10px 12px; gap: 10px; }
+    .pos { width: 22px; font-weight: 900; font-size: 14px; color: var(--text-muted); text-align: center; }
+    .top-1 .pos { color: var(--gold); font-size: 16px; }
+    .avatar { width: 40px; height: 40px; border-radius: 10px; background: #1e2536; border: 1.5px solid #334155; display: grid; place-items: center; font-weight: 800; font-size: 15px; position: relative; flex-shrink: 0; }
+    .top-1 .avatar { border-color: var(--gold); }
+    .medal-dot { position: absolute; bottom: -4px; right: -4px; width: 16px; height: 16px; border-radius: 50%; background: #090b10; font-size: 10px; display: grid; place-items: center; }
+    .player-info { flex: 1; min-width: 0; }
+    .player-name { font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+    .streak-badge { display: inline-flex; align-items: center; gap: 4px; background: linear-gradient(90deg, #ff1e56, #ff6b00); color: #fff; font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 20px; }
+    .points-col { text-align: right; }
+    .lp-val { font-weight: 900; font-size: 14px; color: var(--orange-lp); }
+    .pp-val { font-size: 10px; font-weight: 700; color: var(--text-muted); margin-top: 2px; }
+    .expand-btn { width: 30px; height: 30px; border-radius: 50%; background: var(--purple-btn); border: 1px solid var(--purple-border); color: #c4b5fd; font-size: 11px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
+    .rank-details { display: none; padding: 10px 12px; background: #0c0f17; border-top: 1px solid var(--border-subtle); font-size: 11.5px; color: #cbd5e1; }
+    .rank-card.expanded .rank-details { display: block; }
+    .deck-tag { display: inline-block; background: rgba(0, 229, 255, 0.12); border: 1px solid rgba(0, 229, 255, 0.4); color: var(--cyan); padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 10.5px; margin-top: 4px; }
+    .section-view { display: none; padding: 12px; }
+    .section-view.active { display: block; }
+    .tourney-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+    .badge-format { display: inline-block; font-size: 9.5px; font-weight: 800; padding: 3px 8px; border-radius: 6px; background: rgba(255, 30, 86, 0.18); color: var(--neon-pink); border: 1px solid var(--neon-pink); margin-bottom: 6px; }
+    .btn-primary { width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 9px; background: var(--neon-pink); color: #fff; font-weight: 800; font-size: 11px; cursor: pointer; }
+    .site-footer { text-align: center; padding: 28px 18px 20px; margin-top: 20px; border-top: 1px solid var(--border-subtle); }
+    .footer-brand { font-weight: 900; font-size: 16px; margin-bottom: 8px; }
+    .footer-desc { font-size: 11.5px; color: var(--text-muted); line-height: 1.5; margin-bottom: 14px; }
+    .copyright { font-size: 10px; color: #525c70; }
+    .bottom-nav { position: fixed; bottom: 0; width: 100%; max-width: 480px; background: #0b0e15; border-top: 1px solid var(--border-subtle); display: grid; grid-template-columns: repeat(5, 1fr); z-index: 50; }
+    .nav-item { padding: 8px 2px 10px; text-align: center; color: var(--text-muted); font-size: 9px; font-weight: 700; cursor: pointer; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .nav-item.active { color: #fff; background: linear-gradient(180deg, rgba(255, 30, 86, 0.22), transparent); }
+    .nav-item.active::before { content: ""; position: absolute; top: 0; left: 15%; right: 15%; height: 3px; background: var(--neon-pink); box-shadow: 0 0 8px var(--neon-pink); border-radius: 0 0 4px 4px; }
+    .nav-icon { font-size: 16px; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 360px; background: var(--bg-card); border: 1px solid var(--neon-pink); border-radius: 14px; padding: 18px; }
+    .modal-input { width: 100%; background: #090b10; border: 1px solid #2d3748; color: #fff; padding: 10px; border-radius: 8px; margin: 6px 0; font-size: 13px; }
+  </style>
+</head>
+
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">POK<span class="pink">LATINO</span> PVP</div>
+      <div class="top-actions">
+        <div class="icon-pill pill-green" title="En línea">⚡</div>
+        <div class="icon-pill pill-gold" title="Premios">🏆</div>
+        <button class="btn-login" onclick="openModal()">ENTRAR</button>
+      </div>
+    </header>
+    <div id="view-ranking" class="section-view active" style="padding:0;">
+      <div class="season-banner">
+        <div class="season-title">TEMPORADA 1 • LATAM</div>
+        <div class="season-desc">Compite en torneos oficiales de Pokémon TCG Pocket y suma puntos LP para el Invitational.</div>
+      </div>
+      <div class="filter-box">
+        <div class="sub-tabs">
+          <button class="sub-tab active" onclick="switchSubTab(this)">RANKING GENERAL</button>
+          <button class="sub-tab" onclick="switchSubTab(this)">LIGA MENSUAL</button>
+        </div>
+        <div class="search-row">
+          <div class="mini-action">🔍 BUSCAR JUGADOR</div>
+          <div class="mini-action">🌎 TODOS LOS PAÍSES</div>
+        </div>
+      </div>
+      <div class="rules-bar" onclick="this.classList.toggle('open')">
+        <div class="rules-header"><span class="rules-title">📜 SISTEMA DE PUNTUACIÓN LP Y REGLAS</span><span class="rules-link">VER MÁS ▾</span></div>
+        <div class="rules-body">• Victoria en torneo oficial: +25 LP.<br>• Top 8 en eventos semanales: +50 LP adicionales.<br>• Los 16 mejores clasifican a la Gran Final de Temporada.</div>
+      </div>
+      <div class="table-head"><span># / ENTRENADOR</span><span>PUNTOS LP</span></div>
+      <div class="rank-list">
+        <div class="rank-card top-1">
+          <div class="rank-main">
+            <div class="pos">1</div><div class="avatar">K<span class="medal-dot">👑</span></div>
+            <div class="player-info"><div class="player-name">Kaito_TCG</div><div class="streak-badge">🔥 6 RACHA</div></div>
+            <div class="points-col"><div class="lp-val">1,450 LP</div><div class="pp-val">78% WR</div></div>
+            <button class="expand-btn" onclick="this.closest('.rank-card').classList.toggle('expanded')">▾</button>
+          </div>
+          <div class="rank-details">País: 🇵🇪 Perú • Partidas: 42V - 12D<br><span class="deck-tag">Mazo: Pikachu ex / Zapdos ex</span></div>
+        </div>
+      </div>
+    </div>
+    <div id="view-torneos" class="section-view">
+      <div class="tourney-card"><span class="badge-format">BO3 • ESTÁNDAR</span><h3 style="font-size:14px;margin-bottom:6px;">COPA RELÁMPAGO #14</h3><p style="font-size:12px;color:#8b949e;">Hoy • 20:00 (GMT-5) • 64/128 inscritos</p><button class="btn-primary" onclick="openModal()">INSCRIBIRSE GRATIS</button></div>
+    </div>
+    <div id="view-mazos" class="section-view">
+      <div class="tourney-card"><span class="badge-format">META TIER 1</span><h3 style="font-size:14px;margin-bottom:6px;">PIKACHU EX AGRO</h3><p style="font-size:12px;color:#8b949e;">Winrate en torneos: 58.4%</p></div>
+    </div>
+    <div id="view-reglas" class="section-view">
+      <div class="tourney-card"><h3 style="font-size:14px;margin-bottom:8px;color:#f5b014;">REGLAMENTO OFICIAL</h3><p style="font-size:12px;color:#cbd5e1;line-height:1.5;">Todas las partidas se juegan mediante código de sala privada. Tiempo máximo de check-in: 10 minutos.</p></div>
+    </div>
+    <div id="view-perfil" class="section-view">
+      <div class="tourney-card" style="text-align:center;"><h3 style="font-size:14px;margin-bottom:8px;">TU PERFIL DE ENTRENADOR</h3><p style="font-size:12px;color:#8b949e;">Inicia sesión para ver tus estadísticas.</p><button class="btn-primary" onclick="openModal()">INICIAR SESIÓN</button></div>
+    </div>
+    <footer class="site-footer">
+      <div class="footer-brand">POK<span style="color:#ff1e56;">LATINO</span> PVP</div>
+      <p class="footer-desc">Comunidad competitiva de Pokémon TCG Pocket en Latinoamérica.</p>
+      <div class="copyright">© 2026 POKLATINO PVP.</div>
+    </footer>
+    <nav class="bottom-nav">
+      <div class="nav-item active" onclick="switchView('ranking', this)"><span class="nav-icon">🏆</span>Ranking</div>
+      <div class="nav-item" onclick="switchView('torneos', this)"><span class="nav-icon">⚔️</span>Torneos</div>
+      <div class="nav-item" onclick="switchView('mazos', this)"><span class="nav-icon">🃏</span>Mazos</div>
+      <div class="nav-item" onclick="switchView('reglas', this)"><span class="nav-icon">📜</span>Reglas</div>
+      <div class="nav-item" onclick="switchView('perfil', this)"><span class="nav-icon">👤</span>Perfil</div>
+    </nav>
+  </div>
+  <div class="modal-backdrop" id="loginModal" onclick="if(event.target===this)closeModal()"><div class="modal-box"></div></div>
+  <script>
+    function switchView(v, el) { document.querySelectorAll('.section-view').forEach(x => x.classList.remove('active')); document.getElementById('view-' + v).classList.add('active'); document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); el.classList.add('active'); }
+    function switchSubTab(el) { document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); }
+    function openModal() { document.getElementById('loginModal').classList.add('open'); }
+    function closeModal() { document.getElementById('loginModal').classList.remove('open'); }
+  </script>
+
+         <script>
+    const proto = "https:" + "//";
+    const host = "www.gstatic." + "com";
+    const rutaBase = proto + host + "/firebasejs/10.8.0/";
+
+    function cargarLibreria(archivo, listo) {
+      const s = document.createElement("script");
+      s.src = rutaBase + archivo;
+      s.onload = listo;
+      document.body.appendChild(s);
+    }
+
+    cargarLibreria("firebase-app-compat.js", () => {
+      cargarLibreria("firebase-database-compat.js", arrancarFirebase);
+    });
+
+    function arrancarFirebase() {
+      firebase.initializeApp({
+        apiKey: "AIzaSyAqNIczWXNmEVWj_eg8AOpmOl7-37yn6tw",
+        authDomain: "poklatino-pvp." + "firebaseapp." + "com",
+        databaseURL: proto + "poklatino-pvp-default-rtdb." + "firebaseio." + "com",
+        projectId: "poklatino-pvp",
+        storageBucket: "poklatino-pvp." + "firebasestorage." + "app",
+        messagingSenderId: "899817945169",
+        appId: "1:899817945169:web:437bbc577b40a0135e2070"
+      });
+
+      const db = firebase.database();
+      let currentUser = JSON.parse(localStorage.getItem('poklatino_user')) || null;
+      let isAdmin = sessionStorage.getItem('poklatino_admin') === 'true';
+      let listaCompleta = [], filtroNombre = "", filtroPais = "ALL", torneosData = {}, mazosData = {};
+
+      document.querySelector('.pill-gold').style.cursor = 'pointer';
+      document.querySelector('.pill-gold').onclick = () => activarModoCreador();
+
+      window.activarModoCreador = function() {
+        if (isAdmin) { switchView('perfil', document.querySelectorAll('.nav-item')[4]); return; }
+        const clave = prompt("🔐 Ingresa la clave de Creador:");
+        if (clave === "300915") {
+          isAdmin = true; sessionStorage.setItem('poklatino_admin', 'true');
+          alert("✅ MODO CREADOR ACTIVADO");
+          actualizarPerfilUI(); renderTorneos(); renderMazos();
+          switchView('perfil', document.querySelectorAll('.nav-item')[4]);
+        } else if (clave !== null) { alert("❌ Clave incorrecta"); }
+      };
+
+      document.querySelector('#loginModal .modal-box').innerHTML = `
+        <h3 style="font-size:15px;margin-bottom:4px;color:#fff;">ACCESO ENTRENADOR</h3>
+        <input type="text" id="fbNick" class="modal-input" placeholder="Tu Nickname (Ej: Rodrial)" />
+        <select id="fbCountry" class="modal-input">
+          <option value="🇵🇪 Perú">🇵🇪 Perú</option><option value="🇲🇽 México">🇲🇽 México</option>
+          <option value="🇦🇷 Argentina">🇦🇷 Argentina</option><option value="🇨🇱 Chile">🇨🇱 Chile</option>
+          <option value="🇨🇴 Colombia">🇨🇴 Colombia</option><option value="🇪🇸 España">🇪🇸 España</option>
+          <option value="🌎 Otro">🌎 Otro</option>
+        </select>
+        <input type="text" id="fbId" class="modal-input" placeholder="ID TCG Pocket: 1234-5678-9012-3456" />
+        <input type="text" id="fbDeck" class="modal-input" placeholder="Mazo principal (Ej: Pikachu ex)" />
+        <button class="btn-primary" id="btnSaveFirebase">GUARDAR Y ENTRAR</button>
+      `;
+
+      document.getElementById('btnSaveFirebase').onclick = function() {
+        const nickname = document.getElementById('fbNick').value.trim(), country = document.getElementById('fbCountry').value, tcgId = document.getElementById('fbId').value.trim(), deck = document.getElementById('fbDeck').value.trim();
+        if (!nickname || !tcgId || !deck) return alert("Completa todos los campos.");
+        const userKey = nickname.toLowerCase().replace(/[^a-z0-9]/g, '_'), playerRef = db.ref('jugadores/' + userKey);
+        playerRef.once('value').then((snap) => {
+          const pData = snap.exists() ? Object.assign({}, snap.val(), { country, tcgId, deck }) : { userKey, nickname, country, tcgId, deck, lp: 0, wins: 0, losses: 0, wr: "0% WR", streak: 0, record: "0V - 0D" };
+          playerRef.set(pData).then(() => { currentUser = pData; localStorage.setItem('poklatino_user', JSON.stringify(pData)); actualizarPerfilUI(); closeModal(); alert("¡Bienvenido, " + nickname + "!"); });
+        });
+      };
+
+      document.querySelector('.search-row').innerHTML = `
+        <input type="text" id="buscadorInput" placeholder="🔍 BUSCAR JUGADOR..." style="width:100%;background:#0c0f17;border:1px solid #1f2636;color:#fff;font-size:10px;font-weight:700;padding:7px;border-radius:8px;outline:none;" />
+        <select id="selectorPais" style="width:100%;background:#0c0f17;border:1px solid #1f2636;color:#94a3b8;font-size:10px;font-weight:700;padding:7px;border-radius:8px;outline:none;">
+          <option value="ALL">🌎 TODOS LOS PAÍSES</option><option value="🇵🇪 Perú">🇵🇪 Perú</option>
+          <option value="🇲🇽 México">🇲🇽 México</option><option value="🇦🇷 Argentina">🇦🇷 Argentina</option>
+          <option value="🇨🇱 Chile">🇨🇱 Chile</option><option value="🇨🇴 Colombia">🇨🇴 Colombia</option>
+          <option value="🇪🇸 España">🇪🇸 España</option><option value="🌎 Otro">🌎 Otro</option>
+        </select>
+      `;
+      document.getElementById('buscadorInput').oninput = function() { filtroNombre = this.value.toLowerCase().trim(); dibujarRanking(); };
+      document.getElementById('selectorPais').onchange = function() { filtroPais = this.value; dibujarRanking(); };
+
+      function dibujarRanking() {
+        const filtrados = listaCompleta.filter(p => p.nickname.toLowerCase().includes(filtroNombre) && (filtroPais === "ALL" || p.country === filtroPais));
+        if (filtrados.length === 0) { document.querySelector('.rank-list').innerHTML = `<div style="text-align:center;padding:20px;color:#8b949e;font-size:12px;">No se encontraron entrenadores.</div>`; return; }
+        document.querySelector('.rank-list').innerHTML = filtrados.map((p, i) => `
+          <div class="rank-card ${i === 0 ? 'top-1' : ''}">
+            <div class="rank-main">
+              <div class="pos">${i + 1}</div>
+              <div class="avatar">${p.nickname.charAt(0).toUpperCase()}<span class="medal-dot">${i === 0 ? '👑' : '⚡'}</span></div>
+              <div class="player-info"><div class="player-name">${p.nickname}</div><div class="streak-badge">🔥 ${p.streak || 0} RACHA</div></div>
+              <div class="points-col"><div class="lp-val">${p.lp || 0} LP</div><div class="pp-val">${p.wr || '0% WR'}</div></div>
+              <button class="expand-btn" onclick="this.closest('.rank-card').classList.toggle('expanded')">▾</button>
+            </div>
+            <div class="rank-details">País: ${p.country} • ID: <strong>${p.tcgId || 'Sin ID'}</strong> • Partidas: ${p.record || '0V - 0D'}<br><span class="deck-tag">Mazo: ${p.deck}</span></div>
+          </div>
+        `).join('');
+      }
+
+      db.ref('config/banner').on('value', (s) => { if (s.exists()) { const b = s.val(); if (b.titulo) document.querySelector('.season-title').textContent = b.titulo; if (b.desc) document.querySelector('.season-desc').textContent = b.desc; } });
+      db.ref('jugadores').on('value', (s) => {
+        listaCompleta = [];
+        if (s.exists()) { s.forEach(c => { listaCompleta.push(c.val()); }); listaCompleta.sort((a, b) => (b.lp || 0) - (a.lp || 0)); }
+        if (currentUser) { const act = listaCompleta.find(p => p.userKey === currentUser.userKey); if (act) { currentUser = act; localStorage.setItem('poklatino_user', JSON.stringify(act)); } }
+        dibujarRanking(); actualizarPerfilUI();
+      });
+      db.ref('ligas').on('value', (s) => { torneosData = s.val() || {}; renderTorneos(); });
+      db.ref('mazos_tier').on('value', (s) => { mazosData = s.val() || {}; renderMazos(); });
+      let todosMazosUsuarios = {};
+      db.ref('mis_mazos').on('value', (s) => {
+        todosMazosUsuarios = s.val() || {};
+        if (isAdmin) actualizarPerfilUI();
+      });
+
+
+      window.renderTorneos = function() {
+        const cont = document.getElementById('view-torneos'), keys = Object.keys(torneosData);
+        if (keys.length === 0) { cont.innerHTML = `<div class="tourney-card" style="text-align:center;"><p style="font-size:12px;color:#8b949e;">Aún no hay ligas publicadas.</p></div>`; return; }
+        cont.innerHTML = keys.reverse().map(id => {
+          const t = torneosData[id], ins = t.inscritos || {}, listaIns = Object.values(ins), ya = currentUser && ins[currentUser.userKey];
+          return `<div class="tourney-card"><span class="badge-format">${t.formato || 'BO3'}</span><h3 style="font-size:14px;margin-bottom:6px;">${t.nombre}</h3><p style="font-size:12px;color:#8b949e;">${t.fecha} • <strong style="color:#00e5ff;">${listaIns.length}</strong>/${t.cupo || 128} inscritos</p><button class="btn-primary" ${ya ? 'disabled style="opacity:0.6;"' : ''} onclick="inscribirLiga('${id}')">${ya ? '✅ YA ESTÁS INSCRITO' : 'INSCRIBIRSE GRATIS'}</button><div style="margin-top:8px;font-size:11px;color:#8b949e;">Inscritos: ${listaIns.map(x => x.nickname).join(', ') || 'Ninguno'}</div>${isAdmin ? `<button class="btn-primary" style="background:#7f1d1d;margin-top:8px;" onclick="borrarLiga('${id}')">🗑️ ELIMINAR</button>` : ''}</div>`;
+        }).join('');
+      };
+
+      let misMazosPrivados = {};
+      let carritoCartas = [];
+      let resultadosBusqueda = [];
+
+      function cargarMisMazosPrivados() {
+        if (!currentUser) { misMazosPrivados = {}; renderMazos(); return; }
+        db.ref('mis_mazos/' + currentUser.userKey).on('value', (snap) => {
+          misMazosPrivados = snap.val() || {};
+          renderMazos();
+        });
+      }
+
+               let catalogoPocket = null;
+
+      window.buscarCartasVisual = async function(q) {
+        const grid = document.getElementById('gridResultadosCartas');
+        if (!q || q.trim().length < 2) {
+          grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;font-size:10px;color:#8b949e;padding:10px;">Escribe al menos 2 letras (Ej: Pikachu, Lugia, Sabrina)...</div>`;
+          return;
+        }
+
+        try {
+          // Descargar catálogo oficial de la serie TCG Pocket (tcgp) una sola vez
+          if (!catalogoPocket) {
+            grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;font-size:10px;color:#00e5ff;padding:10px;">Cargando catálogo de TCG Pocket...</div>`;
+            const urlSerie = "https:" + "//api.tcgdex." + "net/v2/en/series/tcgp";
+            const res = await fetch(urlSerie);
+            const serieData = await res.json();
+            const sets = serieData.sets || [];
+
+            const promesasSets = sets.map(s => fetch("https:" + "//api.tcgdex." + "net/v2/en/sets/" + s.id).then(r => r.json()));
+            const detallesSets = await Promise.all(promesasSets);
+
+            catalogoPocket = [];
+            detallesSets.forEach(setObj => {
+              (setObj.cards || []).forEach(c => {
+                if (c.image) catalogoPocket.push(c);
+              });
+            });
+          }
+
+          const texto = q.toLowerCase().trim();
+          const encontradas = catalogoPocket.filter(c => c.name.toLowerCase().includes(texto)).slice(0, 16);
+
+          if (encontradas.length === 0) {
+            grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;font-size:10px;color:#8b949e;padding:10px;">No se encontraron cartas de TCG Pocket con ese nombre.</div>`;
+            return;
+          }
+
+          resultadosBusqueda = encontradas;
+          grid.innerHTML = encontradas.map((c, idx) => {
+            const imgUrl = c.image + "/low.webp";
+            return `<div onclick="agregarCartaAlMazo(${idx})" style="cursor:pointer;text-align:center;background:#0c0f17;padding:4px;border-radius:6px;border:1px solid #2d3748;">
+              <img src="${imgUrl}" style="width:100%;border-radius:4px;display:block;" loading="lazy" />
+              <div style="font-size:9px;color:#fff;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.name}</div>
+            </div>`;
+          }).join('');
+        } catch (e) {
+          grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;font-size:10px;color:#ff1e56;">Error al cargar catálogo de TCG Pocket.</div>`;
+        }
+      };
+
+
+            window.agregarCartaAlMazo = function(idx) {
+        const carta = resultadosBusqueda[idx];
+        if (!carta) return;
+        if (carritoCartas.length >= 20) return alert("⚠️ El mazo ya tiene el máximo de 20 cartas.");
+        const copias = carritoCartas.filter(x => x.name.toLowerCase() === carta.name.toLowerCase()).length;
+        if (copias >= 2) return alert("⚠️ Máximo 2 copias de " + carta.name + " por mazo.");
+        carritoCartas.push({ name: carta.name, img: carta.image + "/low.webp" });
+        actualizarVistaCarrito();
+      };
+
+      window.agregarCartaManual = function() {
+        const inp = document.getElementById('inputCartaManual');
+        const nombre = inp ? inp.value.trim() : "";
+        if (!nombre) return alert("Escribe el nombre de la carta nueva.");
+        if (carritoCartas.length >= 20) return alert("⚠️ El mazo ya tiene 20 cartas.");
+        const copias = carritoCartas.filter(x => x.name.toLowerCase() === nombre.toLowerCase()).length;
+        if (copias >= 2) return alert("⚠️ Máximo 2 copias de " + nombre + ".");
+        carritoCartas.push({ name: nombre, img: "" });
+        inp.value = "";
+        actualizarVistaCarrito();
+      };
+
+      window.quitarCartaDelMazo = function(pos) {
+        carritoCartas.splice(pos, 1);
+        actualizarVistaCarrito();
+      };
+
+      function actualizarVistaCarrito() {
+        const box = document.getElementById('carritoMazoVisual');
+        const countEl = document.getElementById('contadorCartasMazo');
+        if (!box || !countEl) return;
+        countEl.textContent = carritoCartas.length;
+        if (carritoCartas.length === 0) {
+          box.innerHTML = `<div style="grid-column:1/-1;text-align:center;font-size:10px;color:#525c70;padding:8px;">Toca las cartas de arriba o agrégala manualmente (0/20)</div>`;
+          return;
+        }
+        box.innerHTML = carritoCartas.map((c, i) => `
+          <div onclick="quitarCartaDelMazo(${i})" title="Toca para quitar" style="position:relative;cursor:pointer;">
+            ${c.img ? `<img src="${c.img}" style="width:100%;border-radius:4px;border:1px solid #00e5ff;" />` : `<div style="aspect-ratio:3/4;background:#1e2536;border:1px solid #f5b014;border-radius:4px;display:grid;place-items:center;padding:3px;text-align:center;font-size:8px;font-weight:800;color:#fff;overflow:hidden;">🃏<br>${c.name}</div>`}
+            <span style="position:absolute;top:-4px;right:-4px;background:#ff1e56;color:#fff;font-size:9px;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font-weight:900;">×</span>
+          </div>
+        `).join('');
+      }
+
+      window.renderMazos = function() {
+        const cont = document.getElementById('view-mazos');
+        const misKeys = Object.keys(misMazosPrivados);
+        const oficialesKeys = Object.keys(mazosData);
+
+        let html = `
+          <div style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span style="font-size:11px;font-weight:900;color:#00e5ff;letter-spacing:1px;">🔒 MIS MAZOS PERSONALES</span>
+              <button style="background:#ff1e56;border:none;color:#fff;font-size:10px;font-weight:800;padding:6px 10px;border-radius:8px;cursor:pointer;" onclick="abrirFormMiMazo()">+ ARMAR MAZO</button>
+            </div>
+            <div id="boxFormMiMazo" class="tourney-card" style="display:none;border-color:#00e5ff;">
+              <h4 style="font-size:12px;color:#00e5ff;margin-bottom:6px;">ARMAR MAZO VISUAL (<span id="contadorCartasMazo">0</span>/20)</h4>
+              <input type="text" id="privMazoNombre" class="modal-input" placeholder="Nombre de tu mazo (Ej: Pikachu Control)" />
+              <input type="text" id="inputBuscarCarta" class="modal-input" placeholder="🔍 Buscar carta por nombre (Ej: Pikachu)..." oninput="buscarCartasVisual(this.value)" />
+              <div id="gridResultadosCartas" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:190px;overflow-y:auto;margin:8px 0;padding:4px;background:#090b10;border-radius:8px;">
+                <div style="grid-column:1/-1;text-align:center;font-size:10px;color:#8b949e;padding:10px;">Escribe el nombre de una carta arriba...</div>
+              </div>
+              <div style="display:flex;gap:6px;margin:6px 0;">
+                <input type="text" id="inputCartaManual" class="modal-input" style="margin:0;flex:1;" placeholder="¿Carta nueva sin foto? Escríbela aquí..." />
+                <button type="button" onclick="agregarCartaManual()" style="background:#f5b014;color:#000;border:none;border-radius:8px;padding:0 12px;font-weight:900;font-size:12px;cursor:pointer;">+ AÑADIR</button>
+              </div>
+
+              <div style="font-size:10px;font-weight:800;color:#f5b014;margin-top:6px;">CARTAS SELECCIONADAS (Toca para quitar):</div>
+              <div id="carritoMazoVisual" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0;padding:6px;background:#090b10;border-radius:8px;min-height:45px;">
+                <div style="grid-column:1/-1;text-align:center;font-size:10px;color:#525c70;padding:8px;">Toca las cartas de arriba para añadirlas (0/20)</div>
+              </div>
+              <button class="btn-primary" style="background:#10b981;" onclick="guardarMiMazoPrivado()">GUARDAR EN MIS MAZOS</button>
+            </div>
+        `;
+
+        if (!currentUser) {
+          html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Inicia sesión para armar y guardar tus mazos con imágenes.</p></div>`;
+        } else if (misKeys.length === 0) {
+          html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Aún no tienes mazos guardados. Toca <strong>+ ARMAR MAZO</strong>.</p></div>`;
+        } else {
+          html += misKeys.reverse().map(id => {
+            const m = misMazosPrivados[id];
+            const listaVisual = Array.isArray(m.cartasVisual) ? m.cartasVisual : [];
+            return `<div class="tourney-card" onclick="const d=this.querySelector('.deck-list-box');d.style.display=d.style.display==='none'?'block':'none';" style="cursor:pointer;border-color:#2d3748;">
+              <div style="display:flex;justify-content:space-between;align-items:center;"><span class="badge-format" style="background:rgba(0,229,255,0.15);color:#00e5ff;border-color:#00e5ff;">🔒 ${listaVisual.length} CARTAS</span><span style="font-size:10px;color:#00e5ff;font-weight:800;">VER MAZO ▾</span></div>
+              <h3 style="font-size:14px;margin-bottom:4px;">${m.nombre}</h3>
+              <div class="deck-list-box" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid #1f2636;">
+                <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;">
+                 ${listaVisual.map(c => c.img ? `<img src="${c.img}" title="${c.name}" style="width:100%;border-radius:4px;" />` : `<div style="aspect-ratio:3/4;background:#1e2536;border:1px solid #f5b014;border-radius:4px;display:grid;place-items:center;padding:3px;text-align:center;font-size:8px;font-weight:800;color:#fff;">🃏<br>${c.name}</div>`).join('')}
+                </div>
+              </div>
+              <button class="btn-primary" style="background:#7f1d1d;margin-top:8px;" onclick="event.stopPropagation();borrarMiMazo('${id}')">🗑️ ELIMINAR</button>
+            </div>`;
+          }).join('');
+        }
+        html += `</div>`;
+
+        html += `<div style="font-size:11px;font-weight:900;color:#f5b014;letter-spacing:1px;margin-bottom:8px;">🏆 TIER LIST OFICIAL DEL META</div>`;
+        if (oficialesKeys.length === 0) {
+          html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Aún no hay mazos oficiales publicados.</p></div>`;
+        } else {
+          html += oficialesKeys.reverse().map(id => {
+            const m = mazosData[id];
+            const listaCartas = (m.desc || "").split(',').map(c => c.trim()).filter(Boolean);
+            return `<div class="tourney-card" onclick="const d=this.querySelector('.deck-list-box');d.style.display=d.style.display==='none'?'block':'none';" style="cursor:pointer;">
+              <div style="display:flex;justify-content:space-between;align-items:center;"><span class="badge-format">${m.tier}</span><span style="font-size:10px;color:#00e5ff;font-weight:800;">VER CARTAS ▾</span></div>
+              <h3 style="font-size:14px;margin-bottom:4px;">${m.nombre}</h3>
+              <p style="font-size:12px;color:#00e5ff;font-weight:700;">Winrate: ${m.winrate}</p>
+              <div class="deck-list-box" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid #1f2636;">
+                <div style="display:flex;flex-wrap:wrap;gap:4px;">${listaCartas.map(c => `<span style="background:#0c0f17;border:1px solid #2d3748;padding:3px 7px;border-radius:6px;font-size:10.5px;color:#f3f4f6;">${c}</span>`).join('')}</div>
+              </div>
+              ${isAdmin ? `<button class="btn-primary" style="background:#7f1d1d;margin-top:8px;" onclick="event.stopPropagation();borrarMazo('${id}')">🗑️ ELIMINAR (ADMIN)</button>` : ''}
+            </div>`;
+          }).join('');
+        }
+        cont.innerHTML = html;
+      };
+
+      window.abrirFormMiMazo = function() {
+        if (!currentUser) { alert("Inicia sesión primero."); openModal(); return; }
+        carritoCartas = [];
+        const box = document.getElementById('boxFormMiMazo');
+        box.style.display = box.style.display === 'none' ? 'block' : 'none';
+        actualizarVistaCarrito();
+      };
+
+      window.guardarMiMazoPrivado = function() {
+        if (!currentUser) return openModal();
+        const nombre = document.getElementById('privMazoNombre').value.trim();
+        if (!nombre) return alert("Escribe un nombre para tu mazo.");
+        if (carritoCartas.length === 0) return alert("Selecciona al menos una carta con imagen.");
+        db.ref(`mis_mazos/${currentUser.userKey}/mazo_${Date.now()}`).set({ nombre, cartasVisual: carritoCartas }).then(() => {
+          carritoCartas = [];
+          alert("✅ ¡Mazo visual guardado en tu perfil!");
+        });
+      };
+
+      window.borrarMiMazo = function(id) {
+        if (currentUser && confirm("¿Eliminar este mazo?")) db.ref(`mis_mazos/${currentUser.userKey}/${id}`).remove();
+      };
+
+      cargarMisMazosPrivados();
+
+
+      window.inscribirLiga = (id) => {
+        if (!currentUser) return openModal();
+        db.ref('ligas/' + id + '/inscritos/' + currentUser.userKey).set({ nickname: currentUser.nickname, country: currentUser.country }).then(() => alert("¡Inscrito!"));
+      };
+      window.borrarLiga = (id) => { if (confirm("¿Eliminar liga?")) db.ref('ligas/' + id).remove(); };
+      window.borrarMazo = (id) => { if (confirm("¿Eliminar mazo?")) db.ref('mazos_tier/' + id).remove(); };
+
+      function actualizarPerfilUI() {
+        const btnTop = document.querySelector('.btn-login'), perfilView = document.getElementById('view-perfil');
+        if (currentUser) btnTop.textContent = currentUser.nickname.toUpperCase();
+        let html = currentUser ? `<div class="tourney-card" style="text-align:center;"><span class="badge-format">${currentUser.country}</span><h3 style="font-size:18px;color:#fff;">${currentUser.nickname}</h3><p style="font-size:12px;color:#00e5ff;margin-bottom:8px;">ID: ${currentUser.tcgId}</p><div style="background:#0c0f17;padding:8px;border-radius:8px;margin-bottom:8px;"><strong style="color:#ff9f1c;">${currentUser.lp || 0} LP</strong> • ${currentUser.wr || '0% WR'}</div><p style="font-size:12px;margin-bottom:10px;">Mazo: <strong>${currentUser.deck}</strong></p><button class="btn-primary" style="background:#334155;" onclick="localStorage.removeItem('poklatino_user');location.reload();">CERRAR SESIÓN</button></div>` : `<div class="tourney-card" style="text-align:center;"><h3 style="font-size:14px;margin-bottom:8px;">TU PERFIL</h3><button class="btn-primary" onclick="openModal()">INICIAR SESIÓN</button></div>`;
+        if (!isAdmin) { html += `<div style="text-align:center;margin-top:12px;"><button style="background:transparent;border:1px solid #334155;color:#8b949e;font-size:10px;padding:6px 12px;border-radius:8px;cursor:pointer;" onclick="activarModoCreador()">🔐 MODO CREADOR</button></div>`; }
+        else {
+          const ops = listaCompleta.map(j => `<option value="${j.userKey}">${j.nickname} (${j.lp || 0} LP)</option>`).join('');
+          html += `<div class="tourney-card" style="border-color:#f5b014;margin-top:12px;"><span class="badge-format" style="color:#f5b014;border-color:#f5b014;">👑 PANEL CREADOR</span>
+          <h4 style="font-size:11px;margin:8px 0 4px;color:#00e5ff;">1. CREAR LIGA</h4><input id="admLigaNombre" class="modal-input" placeholder="Nombre Liga" /><input id="admLigaFormato" class="modal-input" placeholder="Formato (BO3)" /><input id="admLigaFecha" class="modal-input" placeholder="Fecha y Hora" /><input id="admLigaCupo" type="number" class="modal-input" value="64" /><button class="btn-primary" style="background:#10b981;" onclick="crearNuevaLiga()">PUBLICAR LIGA</button>
+          <h4 style="font-size:11px;margin:12px 0 4px;color:#00e5ff;">2. PUNTOS LP</h4><select id="admSelectJug" class="modal-input">${ops}</select><input id="admPuntosSumar" type="number" class="modal-input" value="25" /><select id="admResultado" class="modal-input"><option value="win">✅ Victoria</option><option value="loss">❌ Derrota</option><option value="bonus">🎁 Bono LP</option></select><button class="btn-primary" onclick="actualizarPuntosJugador()">GUARDAR PUNTOS</button>
+          <h4 style="font-size:11px;margin:12px 0 4px;color:#00e5ff;">3. PUBLICAR MAZO TIER</h4><select id="admMazoTier" class="modal-input"><option value="META TIER 1">🔥 META TIER 1</option><option value="META TIER 2">⚡ META TIER 2</option><option value="ANTI-META">🛡️ ANTI-META</option></select><input id="admMazoNombre" class="modal-input" placeholder="Nombre Mazo" /><input id="admMazoWr" class="modal-input" placeholder="Winrate (58%)" /><input id="admMazoDesc" class="modal-input" placeholder="Cartas clave" /><button class="btn-primary" style="background:#8b5cf6;" onclick="publicarMazoTier()">PUBLICAR MAZO</button>
+          <h4 style="font-size:11px;margin:12px 0 4px;color:#00e5ff;">4. BANNER PORTADA</h4><input id="admBannerTit" class="modal-input" placeholder="Nuevo Título" /><input id="admBannerDesc" class="modal-input" placeholder="Nueva Descripción" />          <button class="btn-primary" style="background:#3b82f6;" onclick="guardarBanner()">ACTUALIZAR BANNER</button>
+
+          <h4 style="font-size:11px;margin:16px 0 6px;color:#00e5ff;">5. VER MAZOS ARMADOS POR JUGADORES</h4>
+          <div id="adminInspectorMazos" style="max-height:260px;overflow-y:auto;background:#090b10;padding:8px;border-radius:8px;border:1px solid #1f2636;">
+            ${Object.keys(todosMazosUsuarios).length === 0 ? '<p style="font-size:11px;color:#8b949e;text-align:center;">Aún ningún jugador ha armado mazos.</p>' : Object.keys(todosMazosUsuarios).map(uKey => {
+              const userMazos = todosMazosUsuarios[uKey] || {};
+              const jugInfo = listaCompleta.find(x => x.userKey === uKey);
+              const nombreJug = jugInfo ? jugInfo.nickname : uKey;
+              return Object.keys(userMazos).map(mId => {
+                const m = userMazos[mId];
+                const cartas = Array.isArray(m.cartasVisual) ? m.cartasVisual : [];
+                return `<div style="background:#11151f;border:1px solid #2d3748;border-radius:8px;padding:8px;margin-bottom:8px;">
+                  <div style="font-size:10px;color:#f5b014;font-weight:800;">👤 JUGADOR: ${nombreJug.toUpperCase()}</div>
+                  <div style="font-size:12px;color:#fff;font-weight:800;margin:2px 0;">🃏 ${m.nombre} (${cartas.length} cartas)</div>
+                  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:6px;">
+                    ${cartas.map(c => c.img ? `<img src="${c.img}" title="${c.name}" style="width:100%;border-radius:3px;" />` : `<div style="aspect-ratio:3/4;background:#1e2536;border:1px solid #f5b014;border-radius:3px;display:grid;place-items:center;padding:2px;text-align:center;font-size:7px;color:#fff;">${c.name}</div>`).join('')}
+                  </div>
+                </div>`;
+              }).join('');
+            }).join('')}
+          </div>
+          </div>`;
+
+        }
+        perfilView.innerHTML = html;
+      }
+
+      window.crearNuevaLiga = () => { const nombre = document.getElementById('admLigaNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); db.ref('ligas/liga_' + Date.now()).set({ nombre, formato: document.getElementById('admLigaFormato').value || "BO3", fecha: document.getElementById('admLigaFecha').value || "Hoy", cupo: parseInt(document.getElementById('admLigaCupo').value) || 64 }).then(() => { alert("✅ Liga publicada"); switchView('torneos', document.querySelectorAll('.nav-item')[1]); }); };
+      window.publicarMazoTier = () => { const nombre = document.getElementById('admMazoNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); db.ref('mazos_tier/mazo_' + Date.now()).set({ tier: document.getElementById('admMazoTier').value, nombre, winrate: document.getElementById('admMazoWr').value || "55%", desc: document.getElementById('admMazoDesc').value }).then(() => { alert("✅ Mazo publicado"); switchView('mazos', document.querySelectorAll('.nav-item')[2]); }); };
+      window.actualizarPuntosJugador = () => { const key = document.getElementById('admSelectJug').value, delta = parseInt(document.getElementById('admPuntosSumar').value) || 0, res = document.getElementById('admResultado').value, jug = listaCompleta.find(j => j.userKey === key); if (!jug) return; const nuevosLP = Math.min(1000, Math.max(0, (jug.lp || 0) + delta));
+ let w = jug.wins || 0, l = jug.losses || 0, s = jug.streak || 0; if (res === 'win') { w++; s++; } if (res === 'loss') { l++; s = 0; } const tot = w + l, wr = tot > 0 ? Math.round((w / tot) * 100) + "% WR" : "0% WR"; db.ref('jugadores/' + key).update({ lp: nuevosLP, wins: w, losses: l, streak: s, wr, record: `${w}V - ${l}D` }).then(() => alert("✅ Puntos guardados")); };
+      window.guardarBanner = () => { const t = document.getElementById('admBannerTit').value.trim(), d = document.getElementById('admBannerDesc').value.trim(), u = {}; if (t) u.titulo = t; if (d) u.desc = d; if (Object.keys(u).length) db.ref('config/banner').update(u).then(() => alert("✅ Banner actualizado")); };
+      actualizarPerfilUI();
+    }
+  </script>
+</body>
+</html>
