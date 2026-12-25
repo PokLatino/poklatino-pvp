@@ -81,6 +81,7 @@
         <div class="icon-pill pill-gold" title="Premios">🏆</div>
 <div class="status-pill pill-gold" onclick="switchView('reglas', this)" title="Reglas" style="cursor:pointer;border-radius:50%;width:34px;height:34px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;padding:0;">📜</div>
 <div class="status-pill pill-gold" onclick="abrirRecompensaDiaria()" title="Recompensa Diaria" style="cursor:pointer;border-radius:50%;width:34px;height:34px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;padding:0;position:relative;">📅<span id="dot-diario" style="display:none;position:absolute;top:0;right:0;width:8px;height:8px;background:#22c55e;border-radius:50%;border:1px solid #000;"></span></div>
+<div onclick="abrirBuzon()" title="Buzón de Sugerencias" style="cursor:pointer;border-radius:50%;width:34px;height:34px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,229,255,0.12);border:1px solid #00e5ff;">📩</div>
 
         <button class="btn-login" onclick="openModal()">ENTRAR</button>
       </div>
@@ -249,6 +250,19 @@
             <div class="rank-details">País: ${p.country} • ID: <strong>${p.tcgId || 'Sin ID'}</strong> • Partidas: ${p.record || '0V - 0D'}</div>
           </div>
         `).join('');
+  document.querySelectorAll('.rank-card').forEach(card => {
+    card.style.cursor = 'pointer';
+    card.onclick = function(e) {
+      if (e.target.closest('.expand-btn')) return;
+      const nombre = card.querySelector('.player-name')?.textContent.trim();
+      const jug = listaCompleta.find(p => p.nickname === nombre);
+      if (jug) {
+        jugadoresPublicosCache[jug.userKey || nombre] = jug;
+        verPerfilJugador(jug.userKey || nombre, jug.country);
+      }
+    };
+  });
+
       }
 
       db.ref('config/banner').on('value', (s) => { if (s.exists()) { const b = s.val(); if (b.titulo) document.querySelector('.season-title').textContent = b.titulo; if (b.desc) document.querySelector('.season-desc').textContent = b.desc; } });
@@ -297,27 +311,49 @@
                       const g = match.ganador || '';
                       const p1Listo = j1 !== 'Por definir' && j1 !== 'BYE (Pase libre)';
                       const p2Listo = j2 !== 'Por definir' && j2 !== 'BYE (Pase libre)';
+      const palabrasBackup = [
+        "PIKA", "CHAR", "MEW", "EEVEE", "GENGAR", "SNORLAX", "LUCARIO", "POKE", "RAYO", "FUEGO",
+        "AGUA", "PLANTA", "ROCA", "HIELO", "DRAGON", "LUGIA", "HOOH", "ZAPDOS", "MOLTRES", "ARTICUNO",
+        "BULBA", "SQUIRTLE", "ONIX", "GYARADOS", "LAPRAS", "DITTO", "VAPOREON", "JOLTEON", "FLAREON", "ESPEON",
+        "UMBREON", "SCIZOR", "TYRANITAR", "BLAZIKEN", "GARDEVOIR", "GRENINJA", "MIMIKYU", "ARCEUS", "DIALGA", "PALKIA",
+        "GIRATINA", "DARKRAI", "ZOROARK", "CYNTHIA", "RED", "BLUE", "ASH", "MAESTRO", "LIGA", "COPA"
+      ];
+      const ambosListos = p1Listo && p2Listo;
+      const creaFinal = match.creaSala || (ambosListos ? (((j1.length + j2.length + rIdx + mIdx) % 2 === 0) ? j1 : j2) : '');
+      const numBackup = ((j1.charCodeAt(0) * 7 + j2.charCodeAt(0) * 13 + rIdx * 19 + mIdx * 23) % 90) + 10;
+      const claveFinal = match.claveSala || (ambosListos ? (palabrasBackup[(j1.charCodeAt(0) + j2.charCodeAt(0) + rIdx + mIdx) % palabrasBackup.length] + numBackup) : '');
+      const miNick = (currentUser && currentUser.nickname) ? currentUser.nickname.trim().toLowerCase() : '';
+      const soyParticipante = miNick && (miNick === j1.trim().toLowerCase() || miNick === j2.trim().toLowerCase());
+      const idUnicoMatch = soyParticipante ? `id="mi-duelo-${id}"` : '';
+      const htmlSalaPrivada = (ambosListos && !g && (soyParticipante || isAdmin))
+        ? `<div style="margin-top:5px;padding:4px 6px;background:rgba(0,229,255,0.08);border:1px dashed #00e5ff;border-radius:6px;font-size:10px;color:#e6edf3;line-height:1.3;">
+             👑 Crea sala: <strong style="color:#facc15;">${creaFinal}</strong><br>
+             🔑 Clave: <strong style="color:#00e5ff;user-select:all;">${claveFinal}</strong>
+           </div>`
+        : '';
 
-                      return `<div style="background:#0d1117;border:1px solid ${g ? '#238636' : '#30363d'};border-radius:8px;padding:7px;margin-bottom:8px;font-size:11px;">
-                        <!-- Jugador 1 -->
-                        <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;${g === j1 && p1Listo ? 'color:#4ade80;font-weight:bold;' : 'color:#e6edf3;'}">
-                          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px;">${g === j1 && p1Listo ? '👑 ' : ''}${j1}</span>
-                          <div style="display:flex;gap:3px;">
-                            ${isAdmin && p1Listo ? `<button onclick="marcarGanadorLlave('${id}',${rIdx},${mIdx},1)" title="Marcar ganador" style="background:#166534;color:#fff;border:none;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✔</button>` : ''}
-                            ${isAdmin ? `<button onclick="editarJugadorLlave('${id}',${rIdx},${mIdx},1)" title="Editar nombre" style="background:#1f2937;color:#9ca3af;border:none;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✏️</button>` : ''}
-                          </div>
-                        </div>
-                        <div style="border-top:1px dashed #21262d;margin:3px 0;"></div>
-                        <!-- Jugador 2 -->
-                        <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;${g === j2 && p2Listo ? 'color:#4ade80;font-weight:bold;' : 'color:#e6edf3;'}">
-                          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px;">${g === j2 && p2Listo ? '👑 ' : ''}${j2}</span>
-                          <div style="display:flex;gap:3px;">
-                            ${isAdmin && p2Listo ? `<button onclick="marcarGanadorLlave('${id}',${rIdx},${mIdx},2)" title="Marcar ganador" style="background:#166534;color:#fff;border:none;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✔</button>` : ''}
-                            ${isAdmin ? `<button onclick="editarJugadorLlave('${id}',${rIdx},${mIdx},2)" title="Editar nombre" style="background:#1f2937;color:#9ca3af;border:none;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✏️</button>` : ''}
-                          </div>
-                        </div>
-                      </div>`;
-                    }).join('')}
+                           return `<div ${idUnicoMatch} style="background:#0d1117;border:1px solid ${g ? '#238636' : '#30363d'};border-radius:8px;padding:7px;margin-bottom:8px;font-size:11px;">
+        <!-- Jugador 1 -->
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;${g === j1 && p1Listo ? 'color:#4ade80;font-weight:bold;' : 'color:#e6edf3;'}">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px;">${g === j1 && p1Listo ? '👑 ' : ''}${j1}</span>
+          <div style="display:flex;gap:3px;">
+            ${isAdmin && p1Listo ? `<button onclick="marcarGanadorLlave('${id}',${rIdx},${mIdx},1)" title="Marcar ganador" style="background:#166534;color:#fff;border:none;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✓</button>` : ''}
+            ${isAdmin ? `<button onclick="editarJugadorLlave('${id}',${rIdx},${mIdx},1)" title="Editar nombre" style="background:#1f2937;color:#9ca3af;border:none;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✎</button>` : ''}
+          </div>
+        </div>
+        <div style="border-top:1px dashed #21262d;margin:3px 0;"></div>
+        <!-- Jugador 2 -->
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;${g === j2 && p2Listo ? 'color:#4ade80;font-weight:bold;' : 'color:#e6edf3;'}">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px;">${g === j2 && p2Listo ? '👑 ' : ''}${j2}</span>
+          <div style="display:flex;gap:3px;">
+            ${isAdmin && p2Listo ? `<button onclick="marcarGanadorLlave('${id}',${rIdx},${mIdx},2)" title="Marcar ganador" style="background:#166534;color:#fff;border:none;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✓</button>` : ''}
+            ${isAdmin ? `<button onclick="editarJugadorLlave('${id}',${rIdx},${mIdx},2)" title="Editar nombre" style="background:#1f2937;color:#9ca3af;border:none;border-radius:4px;padding:2px 5px;font-size:9px;cursor:pointer;">✎</button>` : ''}
+          </div>
+        </div>
+        ${htmlSalaPrivada}
+      </div>`;
+    }).join('')}
+
                   </div>`;
                 }).join('')}
               </div>
@@ -692,7 +728,19 @@
           let ganador = '';
           if (j2 === 'BYE (Pase libre)') ganador = j1;
           else if (j1 === 'BYE (Pase libre)') ganador = j2;
-          ronda1.push({ j1, j2, ganador });
+         const palabrasSala = [
+      "PIKA", "CHAR", "MEW", "EEVEE", "GENGAR", "SNORLAX", "LUCARIO", "POKE", "RAYO", "FUEGO",
+      "AGUA", "PLANTA", "ROCA", "HIELO", "DRAGON", "LUGIA", "HOOH", "ZAPDOS", "MOLTRES", "ARTICUNO",
+      "BULBA", "SQUIRTLE", "ONIX", "GYARADOS", "LAPRAS", "DITTO", "VAPOREON", "JOLTEON", "FLAREON", "ESPEON",
+      "UMBREON", "SCIZOR", "TYRANITAR", "BLAZIKEN", "GARDEVOIR", "GRENINJA", "MIMIKYU", "ARCEUS", "DIALGA", "PALKIA",
+      "GIRATINA", "DARKRAI", "ZOROARK", "CYNTHIA", "RED", "BLUE", "ASH", "MAESTRO", "LIGA", "COPA"
+    ];
+    const esReal = j1 !== 'BYE (Pase libre)' && j2 !== 'BYE (Pase libre)';
+    const creaSala = esReal ? (Math.random() < 0.5 ? j1 : j2) : '';
+    const numAzar = Math.floor(10 + Math.random() * 90);
+    const claveSala = esReal ? (palabrasSala[Math.floor(Math.random() * palabrasSala.length)] + numAzar) : '';
+    ronda1.push({ j1, j2, ganador, creaSala, claveSala });
+
         }
         rondas.push(ronda1);
 
@@ -780,7 +828,8 @@
       function actualizarPerfilUI() {
         const btnTop = document.querySelector('.btn-login'), perfilView = document.getElementById('view-perfil');
         if (currentUser) btnTop.textContent = currentUser.nickname.toUpperCase();
-        let html = currentUser ? `<div class="tourney-card" style="text-align:center;"><span class="badge-format">${currentUser.country}</span><h3 style="font-size:18px;color:#fff;">${currentUser.nickname}</h3><p style="font-size:12px;color:#00e5ff;margin-bottom:8px;">ID: ${currentUser.tcgId}</p><div style="background:#0c0f17;padding:8px;border-radius:8px;margin-bottom:8px;"><strong style="color:#ff9f1c;">${currentUser.lp || 0} LP</strong> • ${currentUser.wr || '0% WR'}</div><button class="btn-primary" style="background:#334155;" onclick="localStorage.removeItem('poklatino_user');location.reload();">CERRAR SESIÓN</button></div>` : `<div class="tourney-card" style="text-align:center;"><h3 style="font-size:14px;margin-bottom:8px;">TU PERFIL</h3><button class="btn-primary" onclick="openModal()">INICIAR SESIÓN</button></div>`;
+         let html = currentUser ? `<div class="tourney-card" style="text-align:center;"><span class="badge-format">${currentUser.country}</span><h3 style="font-size:18px;color:#fff;">${currentUser.nickname}</h3><p style="font-size:12px;color:#00e5ff;margin-bottom:8px;">ID: ${currentUser.tcgId}</p><div style="background:#0c0f17;padding:8px;border-radius:8px;margin-bottom:8px;"><strong style="color:#ff9f1c;">${currentUser.lp || 0} LP</strong> • ${currentUser.wr || '0% WR'}</div><div class="perfil-bio-box"><div class="perfil-bio-header"><span class="perfil-bio-label">📝 SOBRE MÍ / DESCRIPCIÓN</span><button type="button" class="perfil-bio-edit-btn" id="btnEditarBio" onclick="activarEdicionBio()">✏️ Editar</button></div><div id="bioVistaTexto" class="perfil-bio-text">${currentUser.bio || 'Sin descripción aún. Toca en editar para presentarte o poner tu mazo favorito.'}</div><div id="bioModoEdicion" style="display:none;"><textarea id="bioInputTexto" class="perfil-bio-textarea" rows="3" maxlength="160" placeholder="Escribe tu descripción, mazo principal o horarios (máx. 160 caracteres)..."></textarea><button type="button" class="perfil-bio-save-btn" onclick="guardarBioPerfil()">💾 GUARDAR DESCRIPCIÓN</button></div></div><button class="btn-primary" style="background:#334155;" onclick="localStorage.removeItem('poklatino_user');location.reload();">CERRAR SESIÓN</button></div>` : `<div class="tourney-card" style="text-align:center;"><h3 style="font-size:14px;margin-bottom:8px;">TU PERFIL</h3><button class="btn-primary" onclick="openModal()">INICIAR SESIÓN</button></div>`;
+
         if (!isAdmin) { html += `<div style="text-align:center;margin-top:12px;"><button style="background:transparent;border:1px solid #334155;color:#8b949e;font-size:10px;padding:6px 12px;border-radius:8px;cursor:pointer;" onclick="activarModoCreador()">🔐 MODO CREADOR</button></div>`; }
         else {
           const ops = listaCompleta.map(j => `<option value="${j.userKey}">${j.nickname} (${j.lp || 0} LP)</option>`).join('');
@@ -898,6 +947,31 @@
       }
     }
 
+       let avataresFirebase = {};
+    let avataresConectados = false;
+
+    function conectarAvataresFirebase() {
+      const database = (typeof db !== 'undefined') ? db : ((typeof firebase !== 'undefined' && firebase.database) ? firebase.database() : null);
+      if (!database || avataresConectados) return;
+      avataresConectados = true;
+
+      database.ref('jugadores').on('value', snap => {
+        const data = snap.val() || {};
+        avataresFirebase = data;
+
+        const user = obtenerDatosUsuario();
+        if (user && user.userKey && data[user.userKey]) {
+          const fotoNube = data[user.userKey].avatarUrl || '';
+          if (user.avatarUrl !== fotoNube) {
+            user.avatarUrl = fotoNube;
+            localStorage.setItem('poklatino_user', JSON.stringify(user));
+          }
+        }
+        actualizarImagenCirculo();
+        reflejarFotosEnRanking();
+      });
+    }
+
     function comprimirImagen(archivo, callback) {
       const reader = new FileReader();
       reader.onload = function(e) {
@@ -947,7 +1021,9 @@
         const abrirOpciones = () => {
           const uActual = obtenerDatosUsuario();
           if (!uActual) return;
-          const tieneFoto = localStorage.getItem('avatar_' + uActual.nickname) || uActual.avatarUrl;
+          const fotoNube = (uActual.userKey && avataresFirebase[uActual.userKey]) ? avataresFirebase[uActual.userKey].avatarUrl : '';
+          const tieneFoto = fotoNube || uActual.avatarUrl || localStorage.getItem('avatar_' + uActual.nickname);
+
           if (tieneFoto) {
             const accion = prompt('¿Qué deseas hacer con tu foto de perfil?\n\nEscribe 1 para CAMBIAR por otra imagen\nEscribe 2 para BORRAR y volver a tu inicial');
             if (accion === '1') {
@@ -956,8 +1032,9 @@
               localStorage.removeItem('avatar_' + uActual.nickname);
               uActual.avatarUrl = '';
               localStorage.setItem('poklatino_user', JSON.stringify(uActual));
-              if (typeof db !== 'undefined' && uActual.userKey) {
-                db.ref('jugadores/' + uActual.userKey + '/avatarUrl').remove();
+              const database = (typeof db !== 'undefined') ? db : ((typeof firebase !== 'undefined' && firebase.database) ? firebase.database() : null);
+              if (database && uActual.userKey) {
+                database.ref('jugadores/' + uActual.userKey + '/avatarUrl').remove();
               }
               actualizarImagenCirculo();
               reflejarFotosEnRanking();
@@ -979,7 +1056,8 @@
       const circulo = document.getElementById('mi-avatar-circulo');
       if (!user || !circulo) return;
 
-      const fotoGuardada = localStorage.getItem('avatar_' + user.nickname) || user.avatarUrl;
+      const fotoNube = (user.userKey && avataresFirebase[user.userKey]) ? avataresFirebase[user.userKey].avatarUrl : '';
+      const fotoGuardada = fotoNube || user.avatarUrl || localStorage.getItem('avatar_' + user.nickname);
       const inicial = (user.nickname || 'U').charAt(0).toUpperCase();
 
       if (fotoGuardada) {
@@ -1001,8 +1079,9 @@
         user.avatarUrl = base64;
         localStorage.setItem('poklatino_user', JSON.stringify(user));
 
-        if (typeof db !== 'undefined' && user.userKey) {
-          db.ref('jugadores/' + user.userKey).update({ avatarUrl: base64 });
+        const database = (typeof db !== 'undefined') ? db : ((typeof firebase !== 'undefined' && firebase.database) ? firebase.database() : null);
+        if (database && user.userKey) {
+          database.ref('jugadores/' + user.userKey).update({ avatarUrl: base64 });
         }
 
         actualizarImagenCirculo();
@@ -1011,9 +1090,10 @@
       });
     });
 
-    // 2. Refleja las fotos en el cuadrado pequeño del Ranking (Nadie puede editar ahí)
+    // 2. Refleja las fotos en el cuadrado pequeño del Ranking desde Firebase
     function reflejarFotosEnRanking() {
       const todosLosDivs = document.querySelectorAll('div, span');
+      const listaJugadores = Object.values(avataresFirebase);
       
       todosLosDivs.forEach(el => {
         const estilo = window.getComputedStyle(el);
@@ -1028,10 +1108,12 @@
           const posibleNick = lineas.find(l => !/^\d+$/.test(l) && l.length > 1 && !l.includes('LP') && !l.includes('RACHA'));
           if (!posibleNick) return;
 
-          let foto = localStorage.getItem('avatar_' + posibleNick);
-          if (!foto && typeof listaCompleta !== 'undefined') {
-            const jugDb = listaCompleta.find(j => j.nickname && j.nickname.toLowerCase() === posibleNick.toLowerCase());
-            if (jugDb && jugDb.avatarUrl) foto = jugDb.avatarUrl;
+          let foto = '';
+          const jugNube = listaJugadores.find(j => j && j.nickname && j.nickname.trim().toLowerCase() === posibleNick.toLowerCase());
+          if (jugNube && jugNube.avatarUrl) {
+            foto = jugNube.avatarUrl;
+          } else {
+            foto = localStorage.getItem('avatar_' + posibleNick) || '';
           }
 
           if (foto) {
@@ -1067,12 +1149,14 @@
     }
 
     setInterval(() => {
+      conectarAvataresFirebase();
       renderizarAvatarPerfil();
       reflejarFotosEnRanking();
     }, 1000);
   })();
 </script>
 <!-- === FIN: AVATAR SOLO EDITABLE EN PERFIL Y REFLEJADO EN RANKING === -->
+
 
 <!-- === INICIO: BOTÓN PARA ELIMINAR JUGADORES (SOLO DESARROLLADOR) === -->
 <script>
@@ -1138,6 +1222,34 @@
   .premio-card{background:linear-gradient(145deg,#161b22,#0d1117);border:1px solid #30363d;border-radius:12px;padding:14px;margin-bottom:12px}
   .premio-badge{display:inline-block;background:rgba(250,204,21,.15);color:#facc15;border:1px solid rgba(250,204,21,.4);font-size:11px;font-weight:800;padding:3px 9px;border-radius:6px;margin-bottom:6px}
   .canje-admin-item{background:#0d1117;border:1px solid #21262d;border-left:3px solid #00e5ff;border-radius:8px;padding:10px;margin-bottom:8px;font-size:12px}
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(5, 6, 8, 0.85); backdrop-filter: blur(6px); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+.modal-overlay.active { display: flex; }
+.modal-box { width: 100%; max-width: 400px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8); }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle); }
+.modal-title { font-size: 13px; font-weight: 900; color: var(--cyan); letter-spacing: 0.5px; }
+.modal-close { background: transparent; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer; }
+.buzon-desc { font-size: 11px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4; }
+.buzon-input, .buzon-select, .buzon-textarea { width: 100%; background: var(--bg-dark); border: 1px solid var(--border-subtle); border-radius: 9px; padding: 10px; color: var(--text-main); font-family: inherit; font-size: 12px; margin-bottom: 10px; outline: none; }
+.buzon-input:focus, .buzon-select:focus, .buzon-textarea:focus { border-color: var(--cyan); }
+.buzon-btn { width: 100%; padding: 10px; border-radius: 20px; border: 1.5px solid var(--neon-pink); background: rgba(255, 30, 86, 0.15); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 0 0 12px var(--neon-pink-glow); }
+.creador-acceso { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border-subtle); display: flex; gap: 6px; }
+.creador-acceso input { flex: 1; background: var(--bg-dark); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 6px 10px; color: var(--text-main); font-size: 11px; outline: none; }
+.creador-acceso button { background: rgba(245, 176, 20, 0.15); border: 1px solid var(--gold); color: var(--gold); border-radius: 8px; padding: 6px 10px; font-size: 10px; font-weight: 800; cursor: pointer; }
+.msg-card { background: var(--bg-dark); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+.msg-top { display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 5px; }
+.msg-tag { color: var(--gold); font-weight: 800; }
+.msg-date { color: var(--text-muted); }
+.msg-body { font-size: 12px; color: var(--text-main); line-height: 1.4; word-break: break-word; }
+.msg-del { background: transparent; border: none; color: var(--neon-pink); font-size: 10px; cursor: pointer; margin-top: 6px; text-decoration: underline; }
+/* Cuadro de Descripción Editable en Perfil */
+.perfil-bio-box { background: var(--bg-dark); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; margin: 12px 0; text-align: left; position: relative; }
+.perfil-bio-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.perfil-bio-label { font-size: 10px; font-weight: 800; color: var(--text-muted); letter-spacing: 0.5px; }
+.perfil-bio-edit-btn { background: rgba(0, 229, 255, 0.12); border: 1px solid var(--cyan); color: var(--cyan); border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 700; cursor: pointer; }
+.perfil-bio-text { font-size: 12px; color: var(--text-main); line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
+.perfil-bio-textarea { width: 100%; background: #0d1117; border: 1px solid var(--cyan); border-radius: 8px; padding: 8px; color: var(--text-main); font-family: inherit; font-size: 12px; resize: none; outline: none; margin-bottom: 6px; }
+.perfil-bio-save-btn { width: 100%; background: rgba(34, 197, 94, 0.18); border: 1px solid #22c55e; color: #22c55e; border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 800; cursor: pointer; }
+
 </style>
 <script>
 (function(){
@@ -1515,6 +1627,276 @@
 })();
 </script>
 <!-- === FIN: BOTÓN COPIAR ID DEL JUEGO EN LLAVES DE TORNEO === -->
+<div id="modalBuzon" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title">📩 BUZÓN DE SUGERENCIAS</span>
+      <button class="modal-close" onclick="cerrarBuzon()">✕</button>
+    </div>
+
+    <div id="vistaJugador">
+      <p class="buzon-desc">
+        Envía tus sugerencias, reclamos o ideas para mejorar <b>POKLATINO PVP</b>. Solo el creador podrá leer tu mensaje.
+      </p>
+
+      <input type="text" id="buzonNick" class="buzon-input" placeholder="Tu Nick o ID (opcional)">
+
+      <select id="buzonTipo" class="buzon-select">
+        <option value="💡 Sugerencia">💡 Sugerencia / Idea</option>
+        <option value="🚀 Implementar">🚀 Implementar algo nuevo</option>
+        <option value="⚠️ Reclamo">⚠️ Reclamo o reporte</option>
+      </select>
+
+      <textarea id="buzonMensaje" class="buzon-textarea" rows="4" placeholder="Escribe aquí tu mensaje..." required></textarea>
+
+      <button class="buzon-btn" onclick="guardarSugerencia()">ENVIAR MENSAJE</button>
+    </div>
+
+    <div id="vistaCreador" style="display: none;">
+      <p class="buzon-desc" style="color: var(--gold);">
+        👑 Modo Creador — Mensajes recibidos:
+      </p>
+      
+      <div id="contenedorMensajes" style="max-height: 300px; overflow-y: auto;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function esModoCreador() {
+    try {
+      const u = JSON.parse(localStorage.getItem("poklatino_user") || "null");
+      const hayPanelAdmin = document.body.innerText.includes("MODO CREADOR") || document.body.innerText.includes("PANEL ADMIN") || !!document.getElementById("admSelectJug");
+      return (u && (u.isAdmin || u.role === "admin" || u.role === "creador" || u.userKey === "admin")) || hayPanelAdmin;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function abrirBuzon() {
+    document.getElementById("modalBuzon").classList.add("active");
+
+    if (esModoCreador()) {
+      document.getElementById("vistaJugador").style.display = "none";
+      document.getElementById("vistaCreador").style.display = "block";
+      renderizarMensajes();
+    } else {
+      document.getElementById("vistaCreador").style.display = "none";
+      document.getElementById("vistaJugador").style.display = "block";
+    }
+  }
+
+  function cerrarBuzon() {
+    document.getElementById("modalBuzon").classList.remove("active");
+  }
+
+  function guardarSugerencia() {
+    const nick = document.getElementById("buzonNick").value.trim() || "Anónimo";
+    const tipo = document.getElementById("buzonTipo").value;
+    const texto = document.getElementById("buzonMensaje").value.trim();
+
+    if (!texto) {
+      alert("Escribe tu sugerencia o reclamo antes de enviar.");
+      return;
+    }
+
+    const mensajes = JSON.parse(localStorage.getItem("poklatino_mensajes") || "[]");
+    mensajes.unshift({
+      id: Date.now(),
+      nick: nick,
+      tipo: tipo,
+      texto: texto,
+      fecha: new Date().toLocaleDateString() + " " + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+    });
+
+    localStorage.setItem("poklatino_mensajes", JSON.stringify(mensajes));
+
+    document.getElementById("buzonNick").value = "";
+    document.getElementById("buzonMensaje").value = "";
+    alert("¡Mensaje enviado! Solo el creador podrá verlo.");
+    cerrarBuzon();
+  }
+
+  function renderizarMensajes() {
+    const contenedor = document.getElementById("contenedorMensajes");
+    const mensajes = JSON.parse(localStorage.getItem("poklatino_mensajes") || "[]");
+
+    if (mensajes.length === 0) {
+      contenedor.innerHTML = "<p style='text-align:center; color:var(--text-muted); font-size:12px; padding:20px 0;'>No hay mensajes nuevos en el buzón.</p>";
+      return;
+    }
+
+    contenedor.innerHTML = mensajes.map(m => `
+      <div class="msg-card">
+        <div class="msg-top">
+          <span class="msg-tag">${m.tipo} • ${m.nick}</span>
+          <span class="msg-date">${m.fecha}</span>
+        </div>
+        <div class="msg-body">${m.texto}</div>
+        <button class="msg-del" onclick="borrarMensaje(${m.id})">Eliminar mensaje</button>
+      </div>
+    `).join("");
+  }
+
+  function borrarMensaje(id) {
+    let mensajes = JSON.parse(localStorage.getItem("poklatino_mensajes") || "[]");
+    mensajes = mensajes.filter(m => m.id !== id);
+    localStorage.setItem("poklatino_mensajes", JSON.stringify(mensajes));
+    renderizarMensajes();
+  }
+</script>
+<script>
+  function activarEdicionBio() {
+    const vista = document.getElementById("bioVistaTexto");
+    const edicion = document.getElementById("bioModoEdicion");
+    const input = document.getElementById("bioInputTexto");
+    const btnEdit = document.getElementById("btnEditarBio");
+
+    const u = JSON.parse(localStorage.getItem("poklatino_user") || "null");
+    input.value = (u && u.bio) ? u.bio : "";
+
+    vista.style.display = "none";
+    btnEdit.style.display = "none";
+    edicion.style.display = "block";
+    input.focus();
+  }
+
+  function guardarBioPerfil() {
+    const input = document.getElementById("bioInputTexto");
+    const textoNuevo = input.value.trim();
+
+    let u = JSON.parse(localStorage.getItem("poklatino_user") || "null");
+    if (u) {
+      u.bio = textoNuevo;
+      localStorage.setItem("poklatino_user", JSON.stringify(u));
+
+      if (typeof db !== "undefined" && u.userKey) {
+        db.ref("jugadores/" + u.userKey).update({ bio: textoNuevo });
+      }
+    }
+
+    const vista = document.getElementById("bioVistaTexto");
+    vista.textContent = textoNuevo || "Sin descripción aún. Toca en editar para presentarte o poner tu mazo favorito.";
+
+    document.getElementById("bioModoEdicion").style.display = "none";
+    vista.style.display = "block";
+    document.getElementById("btnEditarBio").style.display = "inline-block";
+  }
+</script>
+<!-- MODAL DE PERFIL PÚBLICO (SOLO LECTURA) -->
+<div id="modalPerfilPublico" class="modal-overlay" onclick="if(event.target===this) cerrarPerfilPublico()">
+  <div class="modal-box" style="text-align: center; position: relative;">
+    <button class="modal-close" onclick="cerrarPerfilPublico()" style="position: absolute; top: 14px; right: 16px;">✕</button>
+    
+    <div id="pubAvatar" style="width: 68px; height: 68px; border-radius: 50%; border: 2px solid var(--gold); background: rgba(245,176,20,0.12); color: var(--gold); font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; margin: 4px auto 10px auto;">
+      ?
+    </div>
+
+    <span id="pubPais" class="badge-format" style="display: inline-block; margin-bottom: 6px;">🌎 País</span>
+    
+    <h3 id="pubNick" style="font-size: 19px; color: #fff; margin: 2px 0;">Jugador</h3>
+    
+    <p id="pubId" style="font-size: 12px; color: var(--cyan); margin-bottom: 12px; user-select: all;">ID: ---</p>
+
+    <div style="background: #0c0f17; border: 1px solid var(--border-subtle); padding: 10px; border-radius: 10px; margin-bottom: 12px; font-size: 13px;">
+      <strong id="pubLp" style="color: #ff9f1c;">0 LP</strong> • <span id="pubWr" style="color: var(--text-main);">0% WR</span>
+    </div>
+
+    <div class="perfil-bio-box" style="margin-bottom: 4px;">
+      <div class="perfil-bio-header">
+        <span class="perfil-bio-label">📝 SOBRE EL JUGADOR</span>
+      </div>
+      <div id="pubBio" class="perfil-bio-text" style="color: var(--text-muted);">
+        Este jugador aún no ha agregado una descripción.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let jugadoresPublicosCache = {};
+
+  setInterval(() => {
+    if (typeof db !== "undefined" && !window.perfilesPubSync) {
+      window.perfilesPubSync = true;
+      db.ref("jugadores").on("value", (snap) => {
+        jugadoresPublicosCache = snap.val() || {};
+      });
+    }
+  }, 500);
+
+    function verPerfilJugador(nickBuscado, paisTarjeta) {
+    const limpio = String(nickBuscado || "").trim().toLowerCase();
+    if (!limpio) return;
+
+    let jugador = Object.values(jugadoresPublicosCache).find(
+      (j) => j && (j.nickname || "").trim().toLowerCase() === limpio
+    );
+
+    // Lee tus datos directos de localStorage si tocaste tu propio perfil
+    try {
+      const miUsuario = JSON.parse(localStorage.getItem("poklatino_user") || "null");
+      if (miUsuario && (miUsuario.nickname || "").trim().toLowerCase() === limpio) {
+        jugador = { ...(jugador || {}), ...miUsuario };
+      }
+    } catch (e) {}
+
+    if (!jugador) {
+      jugador = { nickname: nickBuscado };
+    }
+
+    const avatarEl = document.getElementById("pubAvatar");
+    const foto = jugador.photo || jugador.avatar || jugador.foto;
+    if (foto) {
+      avatarEl.innerHTML = `<img src="${foto}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+    } else {
+      avatarEl.textContent = (jugador.nickname || nickBuscado || "?").charAt(0).toUpperCase();
+    }
+
+    document.getElementById("pubPais").textContent = jugador.country || paisTarjeta || "🌎 LATAM";
+    document.getElementById("pubNick").textContent = jugador.nickname || nickBuscado;
+    document.getElementById("pubId").textContent = "ID: " + (jugador.tcgId || "No disponible");
+    document.getElementById("pubLp").textContent = (jugador.lp || 0) + " LP";
+    document.getElementById("pubWr").textContent = jugador.wr || "0% WR";
+
+    const bioEl = document.getElementById("pubBio");
+    if (jugador.bio && jugador.bio.trim() !== "") {
+      bioEl.textContent = jugador.bio;
+      bioEl.style.color = "var(--text-main)";
+    } else {
+      bioEl.textContent = "Este jugador aún no ha agregado una descripción.";
+      bioEl.style.color = "var(--text-muted)";
+    }
+
+    document.getElementById("modalPerfilPublico").classList.add("active");
+  }
+
+  function cerrarPerfilPublico() {
+    document.getElementById("modalPerfilPublico").classList.remove("active");
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.target.closest(".expand-btn")) return;
+
+    const card = e.target.closest(".rank-card");
+    if (!card) return;
+
+    const nameEl = card.querySelector(".player-name");
+    const detailsEl = card.querySelector(".rank-details");
+    let paisExtraido = "🌎 LATAM";
+
+    // Extrae el país directamente de la tarjeta del ranking si está escrito ahí
+    if (detailsEl && detailsEl.textContent.includes("País:")) {
+      const partes = detailsEl.textContent.split("País:")[1].split("•");
+      if (partes[0]) paisExtraido = partes[0].trim();
+    }
+
+    if (nameEl) {
+      verPerfilJugador(nameEl.textContent, paisExtraido);
+    }
+  });
+</script>
+
 
 </body>
 </html>
