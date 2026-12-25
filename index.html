@@ -242,9 +242,10 @@
           <div class="rank-card ${i === 0 ? 'top-1' : ''}">
             <div class="rank-main">
               <div class="pos">${i + 1}</div>
-              <div class="avatar">${p.nickname.charAt(0).toUpperCase()}<span class="medal-dot">${i === 0 ? '👑' : '⚡'}</span></div>
-              <div class="player-info"><div class="player-name">${p.nickname}</div><div class="streak-badge">🔥 ${p.streak || 0} RACHA</div></div>
-              <div class="points-col"><div class="lp-val">${p.lp || 0} LP</div><div class="pp-val">${p.wr || '0% WR'}</div></div>
+<div class="avatar" style="position:relative;">${p.avatar ? `<img src="${p.avatar}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">` : p.nickname.charAt(0).toUpperCase()}<span class="medal-dot">${i === 0 ? '&#128081;' : '&#9889;'}</span></div>
+<div class="player-info"><div class="player-name">${p.nickname}</div><div class="streak-badge">&#128293; ${p.streak || 0} RACHA</div></div>
+
+             <div class="points-col"><div class="lp-val">${p.lp || 0} LP</div><div class="pp-val">${p.wr || '0% WR'}</div></div>
               <button class="expand-btn" onclick="this.closest('.rank-card').classList.toggle('expanded')">▾</button>
             </div>
             <div class="rank-details">País: ${p.country} • ID: <strong>${p.tcgId || 'Sin ID'}</strong> • Partidas: ${p.record || '0V - 0D'}</div>
@@ -846,11 +847,38 @@ window.guardarMiMazoPrivado = function() {
 
       window.borrarLiga = (id) => { if (confirm("¿Eliminar liga?")) db.ref('ligas/' + id).remove(); };
       window.borrarMazo = (id) => { if (confirm("¿Eliminar mazo?")) db.ref('mazos_tier/' + id).remove(); };
+window.subirFotoPerfil = function(input) {
+  const file = input.files[0];
+  if (!file || !currentUser) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 150;
+      canvas.height = 150;
+      canvas.getContext('2d').drawImage(img, 0, 0, 150, 150);
+      const fotoLigera = canvas.toDataURL('image/jpeg', 0.7);
+      db.ref('jugadores/' + currentUser.userKey).update({ avatar: fotoLigera }).then(() => {
+        currentUser.avatar = fotoLigera;
+        localStorage.setItem('poklatino_user', JSON.stringify(currentUser));
+        actualizarPerfilUI();
+        dibujarRanking();
+        alert("✅ ¡Foto guardada! Ya es visible para todos.");
+      });
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+};
 
       function actualizarPerfilUI() {
         const btnTop = document.querySelector('.btn-login'), perfilView = document.getElementById('view-perfil');
         if (currentUser) btnTop.textContent = currentUser.nickname.toUpperCase();
-         let html = currentUser ? `<div class="tourney-card" style="text-align:center;"><span class="badge-format">${currentUser.country}</span><h3 style="font-size:18px;color:#fff;">${currentUser.nickname}</h3><p style="font-size:12px;color:#00e5ff;margin-bottom:8px;">ID: ${currentUser.tcgId}</p><div style="background:#0c0f17;padding:8px;border-radius:8px;margin-bottom:8px;"><strong style="color:#ff9f1c;">${currentUser.lp || 0} LP</strong> • ${currentUser.wr || '0% WR'}</div><div class="perfil-bio-box"><div class="perfil-bio-header"><span class="perfil-bio-label">📝 SOBRE MÍ / DESCRIPCIÓN</span><button type="button" class="perfil-bio-edit-btn" id="btnEditarBio" onclick="activarEdicionBio()">✏️ Editar</button></div><div id="bioVistaTexto" class="perfil-bio-text">${currentUser.bio || 'Sin descripción aún. Toca en editar para presentarte o poner tu mazo favorito.'}</div><div id="bioModoEdicion" style="display:none;"><textarea id="bioInputTexto" class="perfil-bio-textarea" rows="3" maxlength="160" placeholder="Escribe tu descripción, mazo principal o horarios (máx. 160 caracteres)..."></textarea><button type="button" class="perfil-bio-save-btn" onclick="guardarBioPerfil()">💾 GUARDAR DESCRIPCIÓN</button></div></div><button class="btn-primary" style="background:#334155;" onclick="localStorage.removeItem('poklatino_user');location.reload();">CERRAR SESIÓN</button></div>` : `<div class="tourney-card" style="text-align:center;"><h3 style="font-size:14px;margin-bottom:8px;">TU PERFIL</h3><button class="btn-primary" onclick="openModal()">INICIAR SESIÓN</button></div>`;
+         let html = currentUser ? `<div class="tourney-card" style="text-align:center;display:flex;flex-direction:column;align-items:center;">
+<label style="display:inline-block;margin-bottom:10px;padding:5px 12px;background:rgba(0,229,255,0.12);border:1px solid #00e5ff;color:#00e5ff;border-radius:14px;font-size:11px;font-weight:700;cursor:pointer;">📷 Cambiar Foto<input type="file" accept="image/*" style="display:none;" onchange="subirFotoPerfil(this)"></label><br>
+<span class="badge-format">${currentUser.country}</span><h3 style="font-size:18px;color:#fff;">${currentUser.nickname}</h3><p style="font-size:12px;color:#00e5ff;margin-bottom:8px;">ID: ${currentUser.tcgId}</p><div style="background:#0c0f17;padding:8px;border-radius:8px;margin-bottom:8px;"><strong style="color:#ff9f1c;">${currentUser.lp || 0} LP</strong> • ${currentUser.wr || '0% WR'}</div><div class="perfil-bio-box" style="width:100%;text-align:left;">
+<div class="perfil-bio-header"><span class="perfil-bio-label">📝 SOBRE MÍ / DESCRIPCIÓN</span><button type="button" class="perfil-bio-edit-btn" id="btnEditarBio" onclick="activarEdicionBio()">✏️ Editar</button></div><div id="bioVistaTexto" class="perfil-bio-text">${currentUser.bio || 'Sin descripción aún. Toca en editar para presentarte o poner tu mazo favorito.'}</div><div id="bioModoEdicion" style="display:none;"><textarea id="bioInputTexto" class="perfil-bio-textarea" rows="3" maxlength="160" placeholder="Escribe tu descripción, mazo principal o horarios (máx. 160 caracteres)..."></textarea><button type="button" class="perfil-bio-save-btn" onclick="guardarBioPerfil()">💾 GUARDAR DESCRIPCIÓN</button></div></div><button class="btn-primary" style="background:#334155;" onclick="localStorage.removeItem('poklatino_user');location.reload();">CERRAR SESIÓN</button></div>` : `<div class="tourney-card" style="text-align:center;"><h3 style="font-size:14px;margin-bottom:8px;">TU PERFIL</h3><button class="btn-primary" onclick="openModal()">INICIAR SESIÓN</button></div>`;
 
         if (!isAdmin) { html += `<div style="text-align:center;margin-top:12px;"><button style="background:transparent;border:1px solid #334155;color:#8b949e;font-size:10px;padding:6px 12px;border-radius:8px;cursor:pointer;" onclick="activarModoCreador()">🔐 MODO CREADOR</button></div>`; }
         else {
@@ -891,7 +919,8 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
 
       	window.crearNuevaLiga = () => { const nombre = document.getElementById('admLigaNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); db.ref('ligas/liga_' + Date.now()).set({ nombre, formato: document.getElementById('admLigaFormato').value || "BO3", fecha: document.getElementById('admLigaFecha').value || "Hoy", cupo: parseInt(document.getElementById('admLigaCupo').value) || 64 }).then(() => { alert("✅ Liga publicada"); switchView('torneos', document.querySelectorAll('.nav-item')[1]); }); };
       window.publicarMazoTier = () => { const nombre = document.getElementById('admMazoNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); db.ref('mazos_tier/mazo_' + Date.now()).set({ tier: document.getElementById('admMazoTier').value, nombre, winrate: document.getElementById('admMazoWr').value || "55%", desc: document.getElementById('admMazoDesc').value }).then(() => { alert("✅ Mazo publicado"); switchView('mazos', document.querySelectorAll('.nav-item')[2]); }); };
-      window.actualizarPuntosJugador = () => { const key = document.getElementById('admSelectJug').value, delta = parseInt(document.getElementById('admPuntosSumar').value) || 0, res = document.getElementById('admResultado').value, jug = listaCompleta.find(j => j.userKey === key); if (!jug) return; const nuevosLP = Math.min(1000, Math.max(0, (jug.lp || 0) + delta));
+      window.actualizarPuntosJugador = () => { const key = document.getElementById('admSelectJug').value, delta = parseInt(document.getElementById('admPuntosSumar').value) || 0, res = document.getElementById('admResultado').value, jug = listaCompleta.find(j => j.userKey === key); if (!jug) return; const nuevosLP = Math.max(0, (jug.lp || 0) + delta)
+;
  let w = jug.wins || 0, l = jug.losses || 0, s = jug.streak || 0; if (res === 'win') { w++; s++; } if (res === 'loss') { l++; s = 0; } const tot = w + l, wr = tot > 0 ? Math.round((w / tot) * 100) + "% WR" : "0% WR"; db.ref('jugadores/' + key).update({ lp: nuevosLP, wins: w, losses: l, streak: s, wr, record: `${w}V - ${l}D` }).then(() => alert("✅ Puntos guardados")); };
       window.guardarBanner = () => { const t = document.getElementById('admBannerTit').value.trim(), d = document.getElementById('admBannerDesc').value.trim(), u = {}; if (t) u.titulo = t; if (d) u.desc = d; if (Object.keys(u).length) db.ref('config/banner').update(u).then(() => alert("✅ Banner actualizado")); };
       actualizarPerfilUI();
@@ -1327,7 +1356,7 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
     const nuevo=lp-it.costo,f=new Date().toLocaleString();
     db.ref('jugadores/'+u.userKey).update({lp:nuevo}).then(()=>{
       u.lp=nuevo;localStorage.setItem('poklatino_user',JSON.stringify(u));
-      return db.ref('canjes_premios').push({userKey:u.userKey,nickname:udb.nickname||u.nickname,tcgId:udb.tcgId||u.tcgId||'',premio:it.titulo,detalle:det,costo:it.costo,estado:'pendiente',fecha:f});
+      return b.ref('canjes_premios').push({userKey:u.userKey,nickname:udb.nickname||u.nickname,tcgId:udb.tcgId||u.tcgId||'',premio:it.titulo,detalle:det,costo:it.costo,estado:'pendiente',fecha:f});
     }).then(()=>alert('🎉 ¡Canje exitoso! Se restaron '+it.costo+' LP. El creador ya ve tu pedido.'));
   };
   window.entregarCanje=k=>db.ref('canjes_premios/'+k).update({estado:'entregado'});
@@ -1819,6 +1848,13 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
     document.getElementById("btnEditarBio").style.display = "inline-block";
   }
 </script>
+<style>
+#modalPerfilPublico .modal-box > img { display: none !important; }
+#pubAvatar { width: 68px !important; height: 68px !important; padding: 0 !important; overflow: hidden !important; position: relative !important; }
+#pubAvatar img { position: absolute !important; top: 0 !important; left: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; object-fit: cover !important; border-radius: 50% !important; display: block !important; }
+</style>
+
+
 <!-- MODAL DE PERFIL PÚBLICO (SOLO LECTURA) -->
 <div id="modalPerfilPublico" class="modal-overlay" onclick="if(event.target===this) cerrarPerfilPublico()">
   <div class="modal-box" style="text-align: center; position: relative;">
@@ -1884,10 +1920,11 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
     const avatarEl = document.getElementById("pubAvatar");
     const foto = jugador.photo || jugador.avatar || jugador.foto;
     if (foto) {
-      avatarEl.innerHTML = `<img src="${foto}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
-    } else {
-      avatarEl.textContent = (jugador.nickname || nickBuscado || "?").charAt(0).toUpperCase();
-    }
+          avatarEl.style.width = "72px"; avatarEl.style.height = "72px"; avatarEl.style.overflow = "hidden";
+    avatarEl.innerHTML = `<img src="${foto}" style="width:72px;height:72px;object-fit:cover;border-radius:50%;display:block;">`;
+  } else {
+    avatarEl.textContent = (jugador.nickname || nickBuscado || "?").charAt(0).toUpperCase();
+  }
 
     document.getElementById("pubPais").textContent = jugador.country || paisTarjeta || "🌎 LATAM";
     document.getElementById("pubNick").textContent = jugador.nickname || nickBuscado;
@@ -1996,10 +2033,17 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
             </div>
             <div style="font-size:10px;color:#38bdf8;font-weight:700;">🕒 ${item.fecha}</div>
           </div>
-        `).join('');
-      });
-    }
-  }
+          `).join('');
+  }, err => {
+    const cont = document.getElementById('lista-historial-accesos');
+    if (cont) cont.innerHTML = '<div style="font-size:11px;color:#ef4444;text-align:center;">Error al leer historial: ' + err.message + '</div>';
+  });
+} else {
+  const caja = document.getElementById('box-admin-historial-accesos');
+  if (caja) caja.remove();
+  setTimeout(renderizarCajaHistorialAdmin, 800);
+}
+}
 
   window.limpiarHistorialAccesos = function() {
     if (!confirm('¿Borrar todo el historial de conexiones?')) return;
@@ -2062,37 +2106,60 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
         comprimirCapturaWin(file, function(base64Img) {
           const ahora = new Date();
           const fechaHora = ahora.toLocaleDateString('es-PE') + ' ' + ahora.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-          db.ref('reportes_win').push({
-            userKey: jugActual.userKey || '',
-            nickname: jugActual.nickname,
-            tcgId: jugActual.tcgId || 'Sin ID',
-            imagen: base64Img,
-            fecha: fechaHora,
-            estado: 'pendiente',
-            timestamp: Date.now()
-          }).then(() => {
-            alert('✅ ¡Captura enviada! El creador revisará tu victoria pronto.');
-            input.value = '';
-          }).catch(err => alert('Error al enviar captura: ' + err.message));
+               db.ref('reportes_win').push({
+        userKey: jugActual.userKey || '',
+        nickname: jugActual.nickname,
+        tcgId: jugActual.tcgId || 'Sin ID',
+        imagen: base64Img,
+        fecha: fechaHora,
+        estado: 'pendiente',
+        timestamp: Date.now()
+      }).then(() => {
+        if (jugActual.userKey) db.ref('jugadores/' + jugActual.userKey).update({ winReportado: true });
+        document.querySelectorAll('.btn-reportar-win-llaves').forEach(b => {
+          b.innerHTML = '&#9989; YA ENVIADO';
+          b.disabled = true;
+          b.style.background = '#334155';
+          b.style.cursor = 'not-allowed';
         });
-      };
-    }
-    input.click();
-  };
-
-  function inyectarBotonEnLlaves() {
-    const titulos = document.querySelectorAll('#view-torneos h4');
-    titulos.forEach(h4 => {
-      if (h4.textContent.includes('Llaves del Torneo') && !h4.parentElement.querySelector('.btn-reportar-win-llaves')) {
-        const btn = document.createElement('button');
-        btn.className = 'btn-reportar-win-llaves';
-        btn.innerHTML = '📸 REPORTAR WIN (SUBIR CAPTURA)';
-        btn.style.cssText = 'width:100%;margin-bottom:10px;padding:9px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:900;cursor:pointer;letter-spacing:0.5px;box-shadow:0 2px 8px rgba(16,185,129,0.3);';
-        btn.onclick = window.iniciarReporteWin;
-        h4.insertAdjacentElement('afterend', btn);
-      }
+        alert('¡Captura enviada! El creador revisará tu victoria pronto.');
+        input.value = '';
+      }).catch(err => alert('Error al enviar captura: ' + err.message));
     });
-  }
+  };
+  input.click();
+};
+
+function inyectarBotonEnLlaves() {
+  const titulos = document.querySelectorAll('#view-torneos h4');
+  let jug = null;
+  try { jug = JSON.parse(localStorage.getItem('poklatino_user')); } catch (e) {}
+  titulos.forEach(h4 => {
+    if (h4.textContent.includes('Llaves del Torneo') && !h4.parentElement.querySelector('.btn-reportar-win-llaves')) {
+      const btn = document.createElement('button');
+      btn.className = 'btn-reportar-win-llaves';
+      btn.innerHTML = '&#128247; REPORTAR WIN (SUBIR CAPTURA)';
+      btn.style.cssText = 'width:100%;margin-bottom:10px;padding:9px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:900;cursor:pointer;letter-spacing:0.5px;box-shadow:0 2px 8px rgba(16,185,129,0.3);';
+      btn.onclick = window.iniciarReporteWin;
+      h4.insertAdjacentElement('afterend', btn);
+      if (jug && jug.userKey && typeof db !== 'undefined') {
+        db.ref('jugadores/' + jug.userKey + '/winReportado').on('value', s => {
+          if (s.val() === true) {
+            btn.innerHTML = '&#9989; YA ENVIADO';
+            btn.disabled = true;
+            btn.style.background = '#334155';
+            btn.style.cursor = 'not-allowed';
+          } else {
+            btn.innerHTML = '&#128247; REPORTAR WIN (SUBIR CAPTURA)';
+            btn.disabled = false;
+            btn.style.background = 'linear-gradient(135deg,#10b981,#059669)';
+            btn.style.cursor = 'pointer';
+          }
+        });
+      }
+    }
+  });
+}
 
   function renderizarCajaReportesAdmin() {
     const cajaRef = document.getElementById('box-admin-historial-accesos') || document.getElementById('btn-admin-borrar-jugador');
@@ -2104,7 +2171,8 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
     caja8.style.borderColor = '#10b981';
     caja8.style.marginTop = '12px';
     caja8.innerHTML = `
-      <h4 style="font-size:11px;margin:0 0 8px 0;color:#10b981;">8. REPORTES DE VICTORIA (<span id="count-reportes-win">0</span>)</h4>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h4 style="font-size:11px;margin:0;color:#10b981;">8. REPORTES DE VICTORIA (<span id="count-reportes-win">0</span>)</h4><button onclick="if(confirm('¿Borrar TODOS los reportes y habilitar el botón para un nuevo torneo?')){db.ref('reportes_win').remove();db.ref('jugadores').once('value',s=>{s.forEach(c=>{c.ref.update({winReportado:false});});});}" style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:9px;font-weight:800;cursor:pointer;">&#128465; Limpiar (Nuevo Torneo)</button></div>
+
       <div id="lista-reportes-win" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px;">
         <div style="font-size:11px;color:#94a3b8;text-align:center;">Cargando reportes...</div>
       </div>
@@ -2142,12 +2210,19 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
               </div>
             </div>
           `;
-        }).join('');
-      });
-    }
-  }
+          }).join('');
+  }, err => {
+    const cont = document.getElementById('lista-reportes-win');
+    if (cont) cont.innerHTML = '<div style="font-size:11px;color:#ef4444;text-align:center;">Error al leer reportes: ' + err.message + '</div>';
+  });
+} else {
+  const caja = document.getElementById('box-admin-reportes-win');
+  if (caja) caja.remove();
+  setTimeout(renderizarCajaReportesAdmin, 800);
+}
+}
 
-  window.aprobarReporteWin = function(repId, userKey, nickname) {
+    window.aprobarReporteWin = function(repId, userKey, nickname) {
     const puntosStr = prompt(`¿Cuántos LP quieres sumar a ${nickname} por esta victoria?`, '25');
     if (puntosStr === null) return;
     const puntos = parseInt(puntosStr);
@@ -2155,15 +2230,21 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
 
     if (userKey) {
       db.ref('jugadores/' + userKey + '/lp').transaction(actual => (parseInt(actual) || 0) + puntos);
+      db.ref('jugadores/' + userKey).update({ winReportado: false });
     }
     db.ref('reportes_win/' + repId + '/estado').set('aprobado');
-    alert(`✅ ¡Victoria aprobada! Se sumaron +${puntos} LP a ${nickname}.`);
+    alert(`¡Victoria aprobada! Se sumaron +${puntos} LP a ${nickname}.`);
   };
 
   window.rechazarReporteWin = function(repId) {
     if (!confirm('¿Seguro que quieres rechazar/borrar este reporte?')) return;
-    db.ref('reportes_win/' + repId).remove();
+    db.ref('reportes_win/' + repId).once('value', s => {
+      const val = s.val();
+      if (val && val.userKey) db.ref('jugadores/' + val.userKey).update({ winReportado: false });
+      db.ref('reportes_win/' + repId).remove();
+    });
   };
+
 
   setInterval(() => {
     inyectarBotonEnLlaves();
