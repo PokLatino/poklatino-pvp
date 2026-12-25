@@ -614,7 +614,8 @@
             const listaVisual = Array.isArray(m.cartasVisual) ? m.cartasVisual : [];
             return `<div class="tourney-card" onclick="const d=this.querySelector('.deck-list-box');d.style.display=d.style.display==='none'?'block':'none';" style="cursor:pointer;border-color:#2d3748;">
               <div style="display:flex;justify-content:space-between;align-items:center;"><span class="badge-format" style="background:rgba(0,229,255,0.15);color:#00e5ff;border-color:#00e5ff;">🔒 ${listaVisual.length} CARTAS</span><span style="font-size:10px;color:#00e5ff;font-weight:800;">VER MAZO ▾</span></div>
-              <h3 style="font-size:14px;margin-bottom:4px;">${m.nombre}</h3>
+             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><h3 style="font-size:14px;margin:0;">${m.nombre}</h3><button onclick="event.stopPropagation(); editarMiMazo('${id}')" style="background:#3b82f6;color:#fff;border:none;border-radius:4px;padding:3px 8px;font-size:10px;font-weight:800;cursor:pointer;">✏️ Editar</button></div>
+
               <div class="deck-list-box" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid #1f2636;">
                 <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;">
                  ${listaVisual.map(c => c.img ? `<img src="${c.img}" title="${c.name}" style="width:100%;border-radius:4px;" />` : `<div style="aspect-ratio:3/4;background:#1e2536;border:1px solid #f5b014;border-radius:4px;display:grid;place-items:center;padding:3px;text-align:center;font-size:8px;font-weight:800;color:#fff;">🃏<br>${c.name}</div>`).join('')}
@@ -647,24 +648,45 @@
         cont.innerHTML = html;
       };
 
-      window.abrirFormMiMazo = function() {
-        if (!currentUser) { alert("Inicia sesión primero."); openModal(); return; }
-        carritoCartas = [];
-        const box = document.getElementById('boxFormMiMazo');
-        box.style.display = box.style.display === 'none' ? 'block' : 'none';
-        actualizarVistaCarrito();
-      };
+      let editandoMazoId = null;
 
-      window.guardarMiMazoPrivado = function() {
-        if (!currentUser) return openModal();
-        const nombre = document.getElementById('privMazoNombre').value.trim();
-        if (!nombre) return alert("Escribe un nombre para tu mazo.");
-        if (carritoCartas.length === 0) return alert("Selecciona al menos una carta con imagen.");
-        db.ref(`mis_mazos/${currentUser.userKey}/mazo_${Date.now()}`).set({ nombre, cartasVisual: carritoCartas }).then(() => {
-          carritoCartas = [];
-          alert("✅ ¡Mazo visual guardado en tu perfil!");
-        });
-      };
+window.abrirFormMiMazo = function() {
+  if (!currentUser) { alert("Inicia sesión primero."); openModal(); return; }
+  editandoMazoId = null;
+  carritoCartas = [];
+  document.getElementById('privMazoNombre').value = '';
+  const box = document.getElementById('boxFormMiMazo');
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  actualizarVistaCarrito();
+};
+
+window.editarMiMazo = function(id) {
+  if (!currentUser) return openModal();
+  const m = misMazosPrivados[id];
+  if (!m) return;
+  editandoMazoId = id;
+  carritoCartas = Array.isArray(m.cartasVisual) ? [...m.cartasVisual] : [];
+  document.getElementById('privMazoNombre').value = m.nombre || '';
+  const box = document.getElementById('boxFormMiMazo');
+  box.style.display = 'block';
+  actualizarVistaCarrito();
+  box.scrollIntoView({ behavior: 'smooth' });
+};
+
+window.guardarMiMazoPrivado = function() {
+  if (!currentUser) return openModal();
+  const nombre = document.getElementById('privMazoNombre').value.trim();
+  if (!nombre) return alert("Escribe un nombre para tu mazo.");
+  if (carritoCartas.length === 0) return alert("Selecciona al menos una carta con imagen.");
+  const mazoId = editandoMazoId ? editandoMazoId : `mazo_${Date.now()}`;
+  db.ref(`mis_mazos/${currentUser.userKey}/${mazoId}`).set({ nombre, cartasVisual: carritoCartas }).then(() => {
+    carritoCartas = [];
+    editandoMazoId = null;
+    document.getElementById('privMazoNombre').value = '';
+    alert("✅ ¡Mazo visual guardado en tu perfil!");
+  });
+};
+
 
       window.borrarMiMazo = function(id) {
         if (currentUser && confirm("¿Eliminar este mazo?")) db.ref(`mis_mazos/${currentUser.userKey}/${id}`).remove();
@@ -849,7 +871,8 @@
                 const m = userMazos[mId];
                 const cartas = Array.isArray(m.cartasVisual) ? m.cartasVisual : [];
                 return `<div style="background:#11151f;border:1px solid #2d3748;border-radius:8px;padding:8px;margin-bottom:8px;">
-                  <div style="font-size:10px;color:#f5b014;font-weight:800;">👤 JUGADOR: ${nombreJug.toUpperCase()}</div>
+<div style="display:flex;justify-content:space-between;align-items:center;"><div style="font-size:10px;color:#f5b014;font-weight:800;">👤 JUGADOR: ${nombreJug.toUpperCase()}</div><button onclick="eliminarMazoAdmin('${uKey}', '${mId}')" style="background:#ef4444;color:#fff;border:none;border-radius:4px;padding:3px 7px;font-size:10px;font-weight:800;cursor:pointer;">🗑️ Eliminar</button></div>
+                 
                   <div style="font-size:12px;color:#fff;font-weight:800;margin:2px 0;">🃏 ${m.nombre} (${cartas.length} cartas)</div>
                   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:6px;">
                     ${cartas.map(c => c.img ? `<img src="${c.img}" title="${c.name}" style="width:100%;border-radius:3px;" />` : `<div style="aspect-ratio:3/4;background:#1e2536;border:1px solid #f5b014;border-radius:3px;display:grid;place-items:center;padding:2px;text-align:center;font-size:7px;color:#fff;">${c.name}</div>`).join('')}
@@ -864,7 +887,9 @@
         perfilView.innerHTML = html;
       }
 
-      window.crearNuevaLiga = () => { const nombre = document.getElementById('admLigaNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); db.ref('ligas/liga_' + Date.now()).set({ nombre, formato: document.getElementById('admLigaFormato').value || "BO3", fecha: document.getElementById('admLigaFecha').value || "Hoy", cupo: parseInt(document.getElementById('admLigaCupo').value) || 64 }).then(() => { alert("✅ Liga publicada"); switchView('torneos', document.querySelectorAll('.nav-item')[1]); }); };
+window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres eliminar este mazo? Se borrará también del apartado del jugador.")) return; db.ref('mis_mazos/' + uKey + '/' + mId).remove().then(() => alert("🗑️ Mazo eliminado correctamente.")).catch(err => alert("Error al eliminar: " + err.message)); };
+
+      	window.crearNuevaLiga = () => { const nombre = document.getElementById('admLigaNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); db.ref('ligas/liga_' + Date.now()).set({ nombre, formato: document.getElementById('admLigaFormato').value || "BO3", fecha: document.getElementById('admLigaFecha').value || "Hoy", cupo: parseInt(document.getElementById('admLigaCupo').value) || 64 }).then(() => { alert("✅ Liga publicada"); switchView('torneos', document.querySelectorAll('.nav-item')[1]); }); };
       window.publicarMazoTier = () => { const nombre = document.getElementById('admMazoNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); db.ref('mazos_tier/mazo_' + Date.now()).set({ tier: document.getElementById('admMazoTier').value, nombre, winrate: document.getElementById('admMazoWr').value || "55%", desc: document.getElementById('admMazoDesc').value }).then(() => { alert("✅ Mazo publicado"); switchView('mazos', document.querySelectorAll('.nav-item')[2]); }); };
       window.actualizarPuntosJugador = () => { const key = document.getElementById('admSelectJug').value, delta = parseInt(document.getElementById('admPuntosSumar').value) || 0, res = document.getElementById('admResultado').value, jug = listaCompleta.find(j => j.userKey === key); if (!jug) return; const nuevosLP = Math.min(1000, Math.max(0, (jug.lp || 0) + delta));
  let w = jug.wins || 0, l = jug.losses || 0, s = jug.streak || 0; if (res === 'win') { w++; s++; } if (res === 'loss') { l++; s = 0; } const tot = w + l, wr = tot > 0 ? Math.round((w / tot) * 100) + "% WR" : "0% WR"; db.ref('jugadores/' + key).update({ lp: nuevosLP, wins: w, losses: l, streak: s, wr, record: `${w}V - ${l}D` }).then(() => alert("✅ Puntos guardados")); };
@@ -1091,62 +1116,73 @@
     });
 
     // 2. Refleja las fotos en el cuadrado pequeño del Ranking desde Firebase
-    function reflejarFotosEnRanking() {
-      const todosLosDivs = document.querySelectorAll('div, span');
-      const listaJugadores = Object.values(avataresFirebase);
-      
-      todosLosDivs.forEach(el => {
-        const estilo = window.getComputedStyle(el);
-        const ancho = parseInt(estilo.width);
-        const alto = parseInt(estilo.height);
-        
-        if (ancho >= 35 && ancho <= 65 && alto >= 35 && alto <= 65) {
-          const fila = el.closest('[class*="row"], [class*="card"], [class*="item"], li, tr') || el.parentElement;
-          if (!fila) return;
+  function reflejarFotosEnRanking() {
+  const todosLosDivs = document.querySelectorAll('div, span');
+  const listaJugadores = Object.values(avataresFirebase);
 
-          const lineas = fila.innerText.split('\n').map(l => l.trim()).filter(Boolean);
-          const posibleNick = lineas.find(l => !/^\d+$/.test(l) && l.length > 1 && !l.includes('LP') && !l.includes('RACHA'));
-          if (!posibleNick) return;
+  todosLosDivs.forEach(el => {
+    if (el.id === 'mi-avatar-circulo') return;
+    const estilo = window.getComputedStyle(el);
+    const ancho = parseInt(estilo.width);
+    const alto = parseInt(estilo.height);
 
-          let foto = '';
-          const jugNube = listaJugadores.find(j => j && j.nickname && j.nickname.trim().toLowerCase() === posibleNick.toLowerCase());
-          if (jugNube && jugNube.avatarUrl) {
-            foto = jugNube.avatarUrl;
-          } else {
-            foto = localStorage.getItem('avatar_' + posibleNick) || '';
-          }
+    const esAvatarRanking = (ancho >= 35 && ancho <= 65 && alto >= 35 && alto <= 65);
+    const esAvatarModal = (ancho >= 66 && ancho <= 130 && alto >= 66 && alto <= 130 && estilo.borderRadius !== '0px');
 
-          if (foto) {
-            el.classList.add('poklatino-cuadro-con-foto');
-            el.childNodes.forEach(nodo => {
-              if (nodo.nodeType === 3 && nodo.textContent.trim().length > 0) {
-                const span = document.createElement('span');
-                span.textContent = nodo.textContent;
-                span.className = 'poklatino-letra-oculta';
-                span.style.opacity = '0';
-                el.replaceChild(span, nodo);
-              } else if (nodo.tagName === 'SPAN' && nodo.textContent.trim().length === 1) {
-                nodo.classList.add('poklatino-letra-oculta');
-                nodo.style.opacity = '0';
-              }
-            });
+    if (esAvatarRanking || esAvatarModal) {
+      const contenedor = esAvatarModal
+        ? (el.closest('div[style*="max-width"], div[style*="border-radius: 1"], div[style*="border-radius:1"], .modal-content') || el.parentElement?.parentElement || el.parentElement)
+        : (el.closest('[class*="row"], [class*="card"], [class*="item"], li, tr') || el.parentElement);
+      if (!contenedor) return;
 
-            let img = el.querySelector('.poklatino-avatar-img');
-            if (!img) {
-              img = document.createElement('img');
-              img.className = 'poklatino-avatar-img';
-              el.appendChild(img);
-            }
-            if (img.src !== foto) img.src = foto;
-          } else {
-            const img = el.querySelector('.poklatino-avatar-img');
-            if (img) img.remove();
-            const letraOculta = el.querySelector('.poklatino-letra-oculta');
-            if (letraOculta) letraOculta.style.opacity = '1';
-          }
-        }
+      const lineas = contenedor.innerText.split('\n').map(l => l.trim()).filter(Boolean);
+      const jugNube = listaJugadores.find(j => {
+        if (!j || !j.nickname) return false;
+        const nick = j.nickname.trim().toLowerCase();
+        return lineas.some(l => l.toLowerCase() === nick || l.toLowerCase().endsWith(' ' + nick));
       });
+
+      const posibleNick = jugNube ? jugNube.nickname : lineas.find(l => !/^\d+$/.test(l) && l.length > 1 && !l.includes('LP') && !l.includes('RACHA') && !l.startsWith('ID:'));
+      if (!posibleNick) return;
+
+      let foto = '';
+      if (jugNube && jugNube.avatarUrl) {
+        foto = jugNube.avatarUrl;
+      } else {
+        foto = localStorage.getItem('avatar_' + posibleNick) || '';
+      }
+
+      if (foto) {
+        el.classList.add('poklatino-cuadro-con-foto');
+        el.childNodes.forEach(nodo => {
+          if (nodo.nodeType === 3 && nodo.textContent.trim().length > 0) {
+            const span = document.createElement('span');
+            span.textContent = nodo.textContent;
+            span.className = 'poklatino-letra-oculta';
+            span.style.opacity = '0';
+            el.replaceChild(span, nodo);
+          } else if (nodo.tagName === 'SPAN' && nodo.textContent.trim().length === 1) {
+            nodo.classList.add('poklatino-letra-oculta');
+            nodo.style.opacity = '0';
+          }
+        });
+
+        let img = el.querySelector('.poklatino-avatar-img');
+        if (!img) {
+          img = document.createElement('img');
+          img.className = 'poklatino-avatar-img';
+          el.appendChild(img);
+        }
+        if (img.src !== foto) img.src = foto;
+      } else {
+        const img = el.querySelector('.poklatino-avatar-img');
+        if (img) img.remove();
+        const letraOculta = el.querySelector('.poklatino-letra-oculta');
+        if (letraOculta) letraOculta.style.opacity = '1';
+      }
     }
+  });
+}
 
     setInterval(() => {
       conectarAvataresFirebase();
@@ -1895,6 +1931,246 @@
       verPerfilJugador(nameEl.textContent, paisExtraido);
     }
   });
+
+// === 7. HISTORIAL DE CONEXIONES (PARA EL CREADOR) ===
+(function() {
+  let accesoRegistradoEnSesion = false;
+
+  function registrarAccesoJugador() {
+    if (accesoRegistradoEnSesion) return;
+    try {
+      const u = JSON.parse(localStorage.getItem('poklatino_user'));
+      if (u && u.nickname && typeof db !== 'undefined') {
+        accesoRegistradoEnSesion = true;
+        const ahora = new Date();
+        const fechaHora = ahora.toLocaleDateString('es-PE') + ' ' + ahora.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+        db.ref('historial_accesos').push({
+          nickname: u.nickname,
+          tcgId: u.tcgId || 'Sin ID',
+          fecha: fechaHora,
+          timestamp: Date.now()
+        });
+      }
+    } catch (e) {}
+  }
+
+  function renderizarCajaHistorialAdmin() {
+    const caja6 = document.getElementById('btn-admin-borrar-jugador');
+    if (!caja6 || document.getElementById('box-admin-historial-accesos')) return;
+
+    const caja7 = document.createElement('div');
+    caja7.id = 'box-admin-historial-accesos';
+    caja7.className = 'tourney-card';
+    caja7.style.borderColor = '#38bdf8';
+    caja7.style.marginTop = '12px';
+    caja7.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h4 style="font-size:11px;margin:0;color:#38bdf8;">7. HISTORIAL DE CONEXIONES (<span id="total-accesos-count">0</span>)</h4>
+        <button onclick="limpiarHistorialAccesos()" style="background:#dc2626;color:#fff;border:none;border-radius:4px;padding:3px 7px;font-size:9px;font-weight:800;cursor:pointer;">🗑️ Limpiar</button>
+      </div>
+      <div id="lista-historial-accesos" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px;">
+        <div style="font-size:11px;color:#94a3b8;text-align:center;">Cargando conexiones...</div>
+      </div>
+    `;
+    caja6.parentElement.appendChild(caja7);
+
+    if (typeof db !== 'undefined') {
+      db.ref('historial_accesos').on('value', snap => {
+        const datos = snap.val() || {};
+        const lista = Object.values(datos).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        const cont = document.getElementById('lista-historial-accesos');
+        const countEl = document.getElementById('total-accesos-count');
+        if (countEl) countEl.textContent = lista.length;
+        if (!cont) return;
+
+        if (lista.length === 0) {
+          cont.innerHTML = '<div style="font-size:11px;color:#94a3b8;text-align:center;">Aún no hay conexiones registradas.</div>';
+          return;
+        }
+
+        cont.innerHTML = lista.map(item => `
+          <div style="background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:6px 8px;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:11px;font-weight:800;color:#fff;">👤 ${item.nickname}</div>
+              <div style="font-size:9px;color:#64748b;">ID: ${item.tcgId}</div>
+            </div>
+            <div style="font-size:10px;color:#38bdf8;font-weight:700;">🕒 ${item.fecha}</div>
+          </div>
+        `).join('');
+      });
+    }
+  }
+
+  window.limpiarHistorialAccesos = function() {
+    if (!confirm('¿Borrar todo el historial de conexiones?')) return;
+    if (typeof db !== 'undefined') db.ref('historial_accesos').remove();
+  };
+
+  setInterval(() => {
+    registrarAccesoJugador();
+    renderizarCajaHistorialAdmin();
+  }, 1500);
+})();
+
+// === 8. REPORTAR WIN CON CAPTURA (EN LLAVES + PANEL CREADOR) ===
+(function() {
+  function comprimirCapturaWin(archivo, callback) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const maxTam = 750;
+        let w = img.width, h = img.height;
+        if (w > h) { if (w > maxTam) { h *= maxTam / w; w = maxTam; } }
+        else { if (h > maxTam) { w *= maxTam / h; h = maxTam; } }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        callback(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(archivo);
+  }
+
+  window.iniciarReporteWin = function() {
+    let u = null;
+    try { u = JSON.parse(localStorage.getItem('poklatino_user')); } catch (e) {}
+    if (!u || !u.nickname) {
+      alert('⚠️ Inicia sesión primero para reportar tu victoria.');
+      if (typeof openModal === 'function') openModal();
+      return;
+    }
+
+    let input = document.getElementById('input-captura-win');
+    if (!input) {
+      input = document.createElement('input');
+      input.type = 'file';
+      input.id = 'input-captura-win';
+      input.accept = 'image/*';
+      input.style.display = 'none';
+      document.body.appendChild(input);
+
+      input.onchange = function(ev) {
+        const file = ev.target.files[0];
+        if (!file) return;
+        let jugActual = null;
+        try { jugActual = JSON.parse(localStorage.getItem('poklatino_user')); } catch (e) {}
+        if (!jugActual) return;
+
+        comprimirCapturaWin(file, function(base64Img) {
+          const ahora = new Date();
+          const fechaHora = ahora.toLocaleDateString('es-PE') + ' ' + ahora.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+          db.ref('reportes_win').push({
+            userKey: jugActual.userKey || '',
+            nickname: jugActual.nickname,
+            tcgId: jugActual.tcgId || 'Sin ID',
+            imagen: base64Img,
+            fecha: fechaHora,
+            estado: 'pendiente',
+            timestamp: Date.now()
+          }).then(() => {
+            alert('✅ ¡Captura enviada! El creador revisará tu victoria pronto.');
+            input.value = '';
+          }).catch(err => alert('Error al enviar captura: ' + err.message));
+        });
+      };
+    }
+    input.click();
+  };
+
+  function inyectarBotonEnLlaves() {
+    const titulos = document.querySelectorAll('#view-torneos h4');
+    titulos.forEach(h4 => {
+      if (h4.textContent.includes('Llaves del Torneo') && !h4.parentElement.querySelector('.btn-reportar-win-llaves')) {
+        const btn = document.createElement('button');
+        btn.className = 'btn-reportar-win-llaves';
+        btn.innerHTML = '📸 REPORTAR WIN (SUBIR CAPTURA)';
+        btn.style.cssText = 'width:100%;margin-bottom:10px;padding:9px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:900;cursor:pointer;letter-spacing:0.5px;box-shadow:0 2px 8px rgba(16,185,129,0.3);';
+        btn.onclick = window.iniciarReporteWin;
+        h4.insertAdjacentElement('afterend', btn);
+      }
+    });
+  }
+
+  function renderizarCajaReportesAdmin() {
+    const cajaRef = document.getElementById('box-admin-historial-accesos') || document.getElementById('btn-admin-borrar-jugador');
+    if (!cajaRef || document.getElementById('box-admin-reportes-win')) return;
+
+    const caja8 = document.createElement('div');
+    caja8.id = 'box-admin-reportes-win';
+    caja8.className = 'tourney-card';
+    caja8.style.borderColor = '#10b981';
+    caja8.style.marginTop = '12px';
+    caja8.innerHTML = `
+      <h4 style="font-size:11px;margin:0 0 8px 0;color:#10b981;">8. REPORTES DE VICTORIA (<span id="count-reportes-win">0</span>)</h4>
+      <div id="lista-reportes-win" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px;">
+        <div style="font-size:11px;color:#94a3b8;text-align:center;">Cargando reportes...</div>
+      </div>
+    `;
+    cajaRef.parentElement.appendChild(caja8);
+
+    if (typeof db !== 'undefined') {
+      db.ref('reportes_win').on('value', snap => {
+        const datos = snap.val() || {};
+        const entries = Object.entries(datos).sort((a, b) => (b[1].timestamp || 0) - (a[1].timestamp || 0));
+        const cont = document.getElementById('lista-reportes-win');
+        const countEl = document.getElementById('count-reportes-win');
+        const pendientes = entries.filter(([, r]) => r.estado === 'pendiente').length;
+        if (countEl) countEl.textContent = pendientes + ' pendientes';
+        if (!cont) return;
+
+        if (entries.length === 0) {
+          cont.innerHTML = '<div style="font-size:11px;color:#94a3b8;text-align:center;">Aún no hay reportes de victoria.</div>';
+          return;
+        }
+
+        cont.innerHTML = entries.map(([repId, r]) => {
+          const esPendiente = r.estado === 'pendiente';
+          return `
+            <div style="background:#0f172a;border:1px solid ${esPendiente ? '#facc15' : '#1e293b'};border-radius:8px;padding:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <span style="font-size:11px;font-weight:800;color:#fff;">🏆 ${r.nickname}</span>
+                <span style="font-size:9px;color:#94a3b8;">🕒 ${r.fecha}</span>
+              </div>
+              <div style="font-size:9px;color:#64748b;margin-bottom:6px;">ID: ${r.tcgId} • Estado: <strong style="color:${esPendiente ? '#facc15' : '#10b981'};">${r.estado.toUpperCase()}</strong></div>
+              <img src="${r.imagen}" onclick="window.open('${r.imagen}','_blank')" title="Toca para ver en grande" style="width:100%;max-height:150px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid #334155;margin-bottom:6px;">
+              <div style="display:flex;gap:6px;">
+                ${esPendiente ? `<button onclick="aprobarReporteWin('${repId}', '${r.userKey}', '${r.nickname}')" style="flex:1;background:#10b981;color:#fff;border:none;border-radius:5px;padding:6px;font-size:10px;font-weight:800;cursor:pointer;">✅ Aprobar Win (+LP)</button>` : ''}
+                <button onclick="rechazarReporteWin('${repId}')" style="flex:1;background:#ef4444;color:#fff;border:none;border-radius:5px;padding:6px;font-size:10px;font-weight:800;cursor:pointer;">🗑️ ${esPendiente ? 'Rechazar' : 'Borrar'}</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      });
+    }
+  }
+
+  window.aprobarReporteWin = function(repId, userKey, nickname) {
+    const puntosStr = prompt(`¿Cuántos LP quieres sumar a ${nickname} por esta victoria?`, '25');
+    if (puntosStr === null) return;
+    const puntos = parseInt(puntosStr);
+    if (isNaN(puntos)) return alert('Escribe un número válido de LP.');
+
+    if (userKey) {
+      db.ref('jugadores/' + userKey + '/lp').transaction(actual => (parseInt(actual) || 0) + puntos);
+    }
+    db.ref('reportes_win/' + repId + '/estado').set('aprobado');
+    alert(`✅ ¡Victoria aprobada! Se sumaron +${puntos} LP a ${nickname}.`);
+  };
+
+  window.rechazarReporteWin = function(repId) {
+    if (!confirm('¿Seguro que quieres rechazar/borrar este reporte?')) return;
+    db.ref('reportes_win/' + repId).remove();
+  };
+
+  setInterval(() => {
+    inyectarBotonEnLlaves();
+    renderizarCajaReportesAdmin();
+  }, 1200);
+})();
+
 </script>
 
 
