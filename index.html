@@ -162,11 +162,14 @@
       const s = document.createElement("script");
       s.src = rutaBase + archivo;
       s.onload = listo;
+      s.onerror = () => console.error("No se pudo cargar:", archivo);
       document.body.appendChild(s);
     }
 
     cargarLibreria("firebase-app-compat.js", () => {
-      cargarLibreria("firebase-database-compat.js", arrancarFirebase);
+      cargarLibreria("firebase-auth-compat.js", () => {
+        cargarLibreria("firebase-database-compat.js", arrancarFirebase);
+      });
     });
 
     function arrancarFirebase() {
@@ -181,7 +184,9 @@
       });
 
       const db = firebase.database();
+      const auth = firebase.auth();
       window.db = db;
+      window.auth = auth;
       let currentUser = JSON.parse(localStorage.getItem('poklatino_user')) || null;
       let isAdmin = sessionStorage.getItem('poklatino_admin') === 'true';
       let listaCompleta = [], filtroNombre = "", filtroPais = "ALL", torneosData = {}, mazosData = {};
@@ -189,15 +194,36 @@
       document.querySelector('.pill-gold').style.cursor = 'pointer';
       document.querySelector('.pill-gold').onclick = () => activarModoCreador();
 
-      window.activarModoCreador = function() {
-        if (isAdmin) { switchView('perfil', document.querySelectorAll('.nav-item')[4]); return; }
-        const clave = prompt("🔐 Ingresa la clave de Creador:");
-        if (clave === "300915") {
-          isAdmin = true; sessionStorage.setItem('poklatino_admin', 'true');
-          alert("✅ MODO CREADOR ACTIVADO");
-          actualizarPerfilUI(); renderTorneos(); renderMazos();
+      auth.onAuthStateChanged((user) => {
+        const adminFlag = !!(user && user.email);
+        isAdmin = adminFlag;
+        if (adminFlag) {
+          sessionStorage.setItem('poklatino_admin', 'true');
+        } else {
+          sessionStorage.removeItem('poklatino_admin');
+        }
+        actualizarPerfilUI();
+        renderTorneos();
+        renderMazos();
+        if (typeof renderPremios === 'function') renderPremios();
+      });
+
+      window.activarModoCreador = async function() {
+        if (auth.currentUser && isAdmin) {
           switchView('perfil', document.querySelectorAll('.nav-item')[4]);
-        } else if (clave !== null) { alert("❌ Clave incorrecta"); }
+          return;
+        }
+        const correo = prompt("🔐 Correo de Creador:");
+        if (!correo) return;
+        const clave = prompt("🔑 Contraseña de Creador:");
+        if (!clave) return;
+        try {
+          await auth.signInWithEmailAndPassword(correo.trim(), clave);
+          alert("✅ MODO CREADOR ACTIVADO");
+          switchView('perfil', document.querySelectorAll('.nav-item')[4]);
+        } catch (err) {
+          alert("❌ Acceso denegado: " + err.message);
+        }
       };
 
       document.querySelector('#loginModal .modal-box').innerHTML = `
@@ -1334,19 +1360,41 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
   if(!it||lp<it.costo)return alert('Te faltan puntos LP para este premio.');
   let det='';
   if(it.pedir){const r=prompt(it.preg);if(r===null)return;det=r.trim();if(!det)return alert('Debes escribir qué carta quieres.');}
-  if(!confirm('¿Canjear "'+it.titulo+'"'+(det?' ('+det+')':'')+' por '+it.costo+' LP? Se descontarán automáticamente.'))return;
-  const nuevo=lp-it.costo,f=new Date().toLocaleString();
-  const clave=u.userKey||(u.nickname||'').toLowerCase().trim();
-  u.lp=nuevo;localStorage.setItem('poklatino_user',JSON.stringify(u));
+  if(!confirm('¿Solicitar canje de "'+it.titulo+'"'+(det?' ('+det+')':'')+' por '+it.costo+' LP? Se descontarán al aprobarlo el creador.'))return;
+  const f=new Date().toLocaleString();
+  const clave=u.userKey||(u.nickname||'').toLowerCase().replace(/[^a-z0-9]/g,'_');
   if(clave&&typeof db!=='undefined'){
-    db.ref('jugadores/'+clave).update({lp:nuevo});
-    db.ref('canjes_premios').push({userKey:clave,nickname:udb.nickname||u.nickname||clave,tcgId:udb.tcgId||u.tcgId||'',premio:it.titulo,detalle:det,costo:it.costo,estado:'pendiente',fecha:f});
+    db.ref('canjes_premios').push({userKey:clave,nickname:udb.nickname||u.nickname||clave,tcgId:udb.tcgId||u.tcgId||'',premio:it.titulo,detalle:det,costo:it.costo,estado:'pendiente',lpCobrado:false,fecha:f})
+      .then(() => {
+        renderPremios();
+        alert('¡Solicitud enviada! Queda pendiente de aprobación y descuento por el creador.');
+      })
+      .catch(err => alert('Error al registrar canje: ' + err.message));
   }
-  renderPremios();
-  alert('¡Canje exitoso! Se restaron '+it.costo+' LP. El creador ya ve tu pedido.');
 };
 
-window.entregarCanje=k=>db.ref('canjes_premios/'+k).update({estado:'entregado'});
+window.entregarCanje=function(k){
+  const x=canjesData[k];
+  if(!x)return;
+  if(x.estado==='entregado'||x.lpCobrado){
+    return db.ref('canjes_premios/'+k).update({estado:'entregado'});
+  }
+  const costo=parseInt(x.costo,10)||0;
+  const clave=x.userKey;
+  if(!clave){
+    return db.ref('canjes_premios/'+k).update({estado:'entregado',lpCobrado:true});
+  }
+  const refLp=db.ref('jugadores/'+clave+'/lp');
+  refLp.transaction((actual)=>{
+    const lpActual=parseInt(actual,10)||0;
+    return Math.max(0,lpActual-costo);
+  },(error,committed)=>{
+    if(error)return alert('Error al descontar LP: '+error.message);
+    if(!committed)return alert('No se pudo descontar LP (revisa tu sesión de admin).');
+    db.ref('canjes_premios/'+k).update({estado:'entregado',lpCobrado:true});
+    alert('✅ Canje entregado y descontados -'+costo+' LP a '+x.nickname+'.');
+  });
+};
 window.borrarCanje=k=>{if(confirm('¿Borrar este registro?'))db.ref('canjes_premios/'+k).remove();};
 
 setInterval(()=>{
@@ -1717,9 +1765,10 @@ setInterval(()=>{
 <script>
   function esModoCreador() {
     try {
+      const hasAuthUser = !!(typeof firebase !== "undefined" && firebase.auth && firebase.auth().currentUser);
       const u = JSON.parse(localStorage.getItem("poklatino_user") || "null");
       const hayPanelAdmin = !!document.getElementById("admSelectJug") || sessionStorage.getItem("poklatino_admin") === "true";
-      return (u && (u.isAdmin || u.role === "admin" || u.role === "creador" || u.userKey === "admin")) || hayPanelAdmin;
+      return hasAuthUser || (u && (u.isAdmin || u.role === "admin" || u.role === "creador" || u.userKey === "admin")) || hayPanelAdmin;
     } catch (e) {
       return false;
     }
