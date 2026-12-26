@@ -859,17 +859,44 @@ window.subirFotoPerfil = function(input) {
     const img = new Image();
     img.onload = function() {
       const canvas = document.createElement('canvas');
-      canvas.width = 150;
-      canvas.height = 150;
-      canvas.getContext('2d').drawImage(img, 0, 0, 150, 150);
-      const fotoLigera = canvas.toDataURL('image/jpeg', 0.7);
-      db.ref('jugadores/' + currentUser.userKey).update({ avatar: fotoLigera }).then(() => {
+      canvas.width = 180;
+      canvas.height = 180;
+      canvas.getContext('2d').drawImage(img, 0, 0, 180, 180);
+      const fotoLigera = canvas.toDataURL('image/jpeg', 0.75);
+      const database = (typeof db !== 'undefined') ? db : window.db;
+      const payload = { avatar: fotoLigera, avatarUrl: fotoLigera };
+      const finishSync = () => {
         currentUser.avatar = fotoLigera;
+        currentUser.avatarUrl = fotoLigera;
         localStorage.setItem('poklatino_user', JSON.stringify(currentUser));
-        actualizarPerfilUI();
-        dibujarRanking();
-        alert("✅ ¡Foto guardada! Ya es visible para todos.");
-      });
+        if (currentUser.nickname) {
+          localStorage.setItem('avatar_' + currentUser.nickname, fotoLigera);
+        }
+        window.jugadoresPublicosCache = window.jugadoresPublicosCache || {};
+        if (currentUser.nickname) {
+          window.jugadoresPublicosCache[currentUser.nickname] = Object.assign(
+            {},
+            window.jugadoresPublicosCache[currentUser.nickname] || {},
+            { avatar: fotoLigera, avatarUrl: fotoLigera }
+          );
+        }
+        const circulo = document.getElementById('mi-avatar-circulo');
+        if (circulo) {
+          circulo.innerHTML = `<img src="${fotoLigera}" alt="Avatar">`;
+        }
+        const pubAvatar = document.getElementById('pubAvatar');
+        if (pubAvatar && document.getElementById('modalPerfilPublico')?.classList.contains('active')) {
+          pubAvatar.innerHTML = `<img src="${fotoLigera}" alt="${currentUser.nickname || 'Avatar'}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;">`;
+        }
+        if (typeof actualizarPerfilUI === 'function') actualizarPerfilUI();
+        if (typeof dibujarRanking === 'function') dibujarRanking();
+        alert("✅ ¡Foto guardada y sincronizada en tu perfil, ranking y vista pública!");
+      };
+      if (database && currentUser.userKey) {
+        database.ref('jugadores/' + currentUser.userKey).update(payload).then(finishSync).catch(finishSync);
+      } else {
+        finishSync();
+      }
     };
     img.src = e.target.result;
   };
@@ -879,7 +906,10 @@ window.subirFotoPerfil = function(input) {
       function actualizarPerfilUI() {
         const btnTop = document.querySelector('.btn-login'), perfilView = document.getElementById('view-perfil');
         if (currentUser) btnTop.textContent = currentUser.nickname.toUpperCase();
+         const fotoActualPerfil = currentUser ? (currentUser.avatarUrl || currentUser.avatar || localStorage.getItem('avatar_' + currentUser.nickname) || '') : '';
+         const inicialPerfil = currentUser && currentUser.nickname ? currentUser.nickname.charAt(0).toUpperCase() : '?';
          let html = currentUser ? `<div class="tourney-card" style="text-align:center;display:flex;flex-direction:column;align-items:center;">
+<div id="mi-avatar-circulo" class="perfil-avatar-circulo" style="margin-bottom:10px;">${fotoActualPerfil ? `<img src="${fotoActualPerfil}" alt="Avatar">` : inicialPerfil}</div>
 <label style="display:inline-block;margin-bottom:10px;padding:5px 12px;background:rgba(0,229,255,0.12);border:1px solid #00e5ff;color:#00e5ff;border-radius:14px;font-size:11px;font-weight:700;cursor:pointer;">📷 Cambiar Foto<input type="file" accept="image/*" style="display:none;" onchange="subirFotoPerfil(this)"></label><br>
 <span class="badge-format">${currentUser.country}</span><h3 style="font-size:18px;color:#fff;">${currentUser.nickname}</h3><p style="font-size:12px;color:#00e5ff;margin-bottom:8px;">ID: ${currentUser.tcgId}</p><div style="background:#0c0f17;padding:8px;border-radius:8px;margin-bottom:8px;"><strong style="color:#ff9f1c;">${currentUser.lp || 0} LP</strong> • ${currentUser.wr || '0% WR'}</div><div class="perfil-bio-box" style="width:100%;text-align:left;">
 <div class="perfil-bio-header"><span class="perfil-bio-label">📝 SOBRE MÍ / DESCRIPCIÓN</span><button type="button" class="perfil-bio-edit-btn" id="btnEditarBio" onclick="activarEdicionBio()">✏️ Editar</button></div><div id="bioVistaTexto" class="perfil-bio-text">${currentUser.bio || 'Sin descripción aún. Toca en editar para presentarte o poner tu mazo favorito.'}</div><div id="bioModoEdicion" style="display:none;"><textarea id="bioInputTexto" class="perfil-bio-textarea" rows="3" maxlength="160" placeholder="Escribe tu descripción, mazo principal o horarios (máx. 160 caracteres)..."></textarea><button type="button" class="perfil-bio-save-btn" onclick="guardarBioPerfil()">💾 GUARDAR DESCRIPCIÓN</button></div></div><button class="btn-primary" style="background:#334155;" onclick="localStorage.removeItem('poklatino_user');location.reload();">CERRAR SESIÓN</button></div>` : `<div class="tourney-card" style="text-align:center;"><h3 style="font-size:14px;margin-bottom:8px;">TU PERFIL</h3><button class="btn-primary" onclick="openModal()">INICIAR SESIÓN</button></div>`;
@@ -1052,60 +1082,7 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
 
     // 1. Permite editar la foto ÚNICAMENTE en la pestaña Perfil del jugador activo
     function renderizarAvatarPerfil() {
-      const user = obtenerDatosUsuario();
-      const vistaPerfil = document.getElementById('view-perfil');
-      if (!user || !vistaPerfil) return;
-
-      const botones = vistaPerfil.querySelectorAll('button');
-      let tarjetaUsuario = null;
-      botones.forEach(btn => {
-        if (btn.textContent.toUpperCase().includes('CERRAR SESIÓN')) {
-          tarjetaUsuario = btn.closest('.tourney-card') || btn.parentElement;
-        }
-      });
-      if (!tarjetaUsuario) return;
-
-      let wrapper = document.getElementById('mi-avatar-perfil-box');
-      if (!wrapper) {
-        wrapper = document.createElement('div');
-        wrapper.id = 'mi-avatar-perfil-box';
-        wrapper.className = 'perfil-avatar-wrapper';
-        wrapper.innerHTML = `
-          <div class="perfil-avatar-circulo" id="mi-avatar-circulo" title="Toca para poner, cambiar o borrar tu foto"></div>
-          <span class="perfil-avatar-hint" id="mi-avatar-texto">📷 Toca para editar tu foto</span>
-        `;
-        tarjetaUsuario.insertBefore(wrapper, tarjetaUsuario.firstChild);
-
-        const abrirOpciones = () => {
-          const uActual = obtenerDatosUsuario();
-          if (!uActual) return;
-          const fotoNube = (uActual.userKey && avataresFirebase[uActual.userKey]) ? avataresFirebase[uActual.userKey].avatarUrl : '';
-          const tieneFoto = fotoNube || uActual.avatarUrl || localStorage.getItem('avatar_' + uActual.nickname);
-
-          if (tieneFoto) {
-            const accion = prompt('¿Qué deseas hacer con tu foto de perfil?\n\nEscribe 1 para CAMBIAR por otra imagen\nEscribe 2 para BORRAR y volver a tu inicial');
-            if (accion === '1') {
-              fileInput.click();
-            } else if (accion === '2') {
-              localStorage.removeItem('avatar_' + uActual.nickname);
-              uActual.avatarUrl = '';
-              localStorage.setItem('poklatino_user', JSON.stringify(uActual));
-              const database = (typeof db !== 'undefined') ? db : ((typeof firebase !== 'undefined' && firebase.database) ? firebase.database() : null);
-              if (database && uActual.userKey) {
-                database.ref('jugadores/' + uActual.userKey + '/avatarUrl').remove();
-              }
-              actualizarImagenCirculo();
-              reflejarFotosEnRanking();
-            }
-          } else {
-            fileInput.click();
-          }
-        };
-
-        document.getElementById('mi-avatar-circulo').onclick = abrirOpciones;
-        document.getElementById('mi-avatar-texto').onclick = abrirOpciones;
-      }
-
+      // El círculo #mi-avatar-circulo ya se renderiza directamente en actualizarPerfilUI()
       actualizarImagenCirculo();
     }
 
@@ -1139,7 +1116,7 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
 
         const database = (typeof db !== 'undefined') ? db : ((typeof firebase !== 'undefined' && firebase.database) ? firebase.database() : null);
         if (database && user.userKey) {
-          database.ref('jugadores/' + user.userKey).update({ avatarUrl: base64 });
+          database.ref('jugadores/' + user.userKey).update({ avatar: base64, avatarUrl: base64 });
         }
 
         actualizarImagenCirculo();
@@ -1148,7 +1125,7 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
       });
     });
 
-    // 2. Refleja las fotos en el cuadrado pequeño del Ranking desde Firebase
+    // 2. Refleja las fotos en el cuadrado pequeño del Ranking y modal público desde Firebase
   function reflejarFotosEnRanking() {
   const todosLosDivs = document.querySelectorAll('div, span');
   const listaJugadores = Object.values(avataresFirebase);
@@ -1219,7 +1196,6 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
 
     setInterval(() => {
       conectarAvataresFirebase();
-      renderizarAvatarPerfil();
       reflejarFotosEnRanking();
     }, 1000);
   })();
@@ -2273,11 +2249,26 @@ setInterval(()=>{
     let encontrado = lista.find(j => j && String(j.nickname || '').trim().toLowerCase() === objetivo);
 
     try {
+      const pubCache = window.jugadoresPublicosCache || {};
+      const keyMatch = Object.keys(pubCache).find(k => k.trim().toLowerCase() === objetivo);
+      if (keyMatch) {
+        encontrado = Object.assign({}, encontrado || {}, pubCache[keyMatch]);
+      }
+    } catch (e) {}
+
+    try {
       const localUser = JSON.parse(localStorage.getItem('poklatino_user') || 'null');
       if (localUser && String(localUser.nickname || '').trim().toLowerCase() === objetivo) {
         encontrado = Object.assign({}, encontrado || {}, localUser);
       }
     } catch (e) {}
+
+    if (!encontrado || !(encontrado.avatarUrl || encontrado.avatar || encontrado.photo || encontrado.foto)) {
+      const guardado = localStorage.getItem('avatar_' + (encontrado && encontrado.nickname ? encontrado.nickname : nick));
+      if (guardado) {
+        encontrado = Object.assign({}, encontrado || { nickname: nick }, { avatar: guardado, avatarUrl: guardado });
+      }
+    }
 
     return encontrado || { nickname: nick };
   }
