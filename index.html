@@ -263,7 +263,9 @@
           <div class="rank-card ${i === 0 ? 'top-1' : ''}">
             <div class="rank-main">
               <div class="pos">${i + 1}</div>
-<div class="avatar" style="position:relative;">${p.avatar ? `<img src="${p.avatar}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">` : p.nickname.charAt(0).toUpperCase()}<span class="medal-dot">${i === 0 ? '&#128081;' : '&#9889;'}</span></div>
+<div class="avatar" style="position:relative;">${(p.avatarUrl || p.avatar || p.photo || p.foto || localStorage.getItem('avatar_' + p.nickname)) ? `<img src="${p.avatarUrl || p.avatar || p.photo || p.foto || localStorage.getItem('avatar_' + p.nickname)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">` : p.nickname.charAt(0).toUpperCase()}
+
+<span class="medal-dot">${i === 0 ? '&#128081;' : '&#9889;'}</span></div>
 <div class="player-info"><div class="player-name">${p.nickname}</div><div class="streak-badge">&#128293; ${p.streak || 0} RACHA</div></div>
 
              <div class="points-col"><div class="lp-val">${p.lp || 0} LP</div><div class="pp-val">${p.wr || '0% WR'}</div></div>
@@ -2522,6 +2524,73 @@ setInterval(()=>{
       });
     }
   }
+// --- 9. RANKING DE INVITADOS (ADMIN) ---
+(function() {
+  function iniciarPanelInvitados() {
+    const cajaReportes = document.getElementById('lista-reportes-win')?.closest('div[style*="border"]') || document.getElementById('lista-reportes-win')?.parentElement;
+    if (!cajaReportes || document.getElementById('caja-admin-invitados')) return;
+
+    const caja = document.createElement('div');
+    caja.id = 'caja-admin-invitados';
+    caja.style.cssText = 'background:rgba(15,23,42,0.85);border:1px solid #f59e0b;border-radius:12px;padding:12px;margin-top:12px;';
+    caja.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span style="font-size:11px;font-weight:800;color:#fbbf24;letter-spacing:0.5px;">9. TOP INVITADOS (<span id="total-invitadores-count">0</span>)</span>
+        <span style="font-size:10px;color:#94a3b8;">Ordenado por aportes</span>
+      </div>
+      <div id="lista-admin-invitados" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;">
+        <div style="font-size:11px;color:#94a3b8;text-align:center;">Cargando invitados...</div>
+      </div>
+    `;
+    cajaReportes.insertAdjacentElement('afterend', caja);
+
+    const db = window.db || (typeof firebase !== 'undefined' && firebase.apps?.length ? firebase.database() : null);
+    if (!db) return;
+
+    db.ref('jugadores').on('value', (snap) => {
+      const cont = document.getElementById('lista-admin-invitados');
+      const countEl = document.getElementById('total-invitadores-count');
+      if (!cont) return;
+
+      const lista = [];
+      if (snap.exists()) {
+        snap.forEach((child) => {
+          const j = child.val() || {};
+          const cant = parseInt(j.referidosActivos) || 0;
+          if (cant > 0) {
+            lista.push({
+              nickname: j.nickname || 'Sin nombre',
+              tcgId: j.tcgId || 'Sin ID',
+              invitados: cant
+            });
+          }
+        });
+      }
+
+      lista.sort((a, b) => b.invitados - a.invitados);
+      if (countEl) countEl.textContent = lista.length;
+
+      if (lista.length === 0) {
+        cont.innerHTML = '<div style="font-size:11px;color:#94a3b8;text-align:center;padding:8px;">Aún nadie tiene invitados registrados.</div>';
+        return;
+      }
+
+      cont.innerHTML = lista.map((u, idx) => `
+        <div style="background:#0f172a;border:1px solid ${idx === 0 ? '#f59e0b' : '#1e293b'};border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#fff;">#${idx + 1} ${u.nickname}</div>
+            <div style="font-size:9px;color:#64748b;">ID: ${u.tcgId}</div>
+          </div>
+          <div style="background:rgba(245,158,11,0.15);border:1px solid #f59e0b;color:#fbbf24;font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;">
+            👥 ${u.invitados} ${u.invitados === 1 ? 'invitado' : 'invitados'}
+          </div>
+        </div>
+      `).join('');
+    });
+  }
+
+  setInterval(iniciarPanelInvitados, 1500);
+})();
 
   function comprimirCapturaWin(archivo, callback) {
     const reader = new FileReader();
