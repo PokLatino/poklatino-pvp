@@ -181,6 +181,7 @@
       });
 
       const db = firebase.database();
+      window.db = db;
       let currentUser = JSON.parse(localStorage.getItem('poklatino_user')) || null;
       let isAdmin = sessionStorage.getItem('poklatino_admin') === 'true';
       let listaCompleta = [], filtroNombre = "", filtroPais = "ALL", torneosData = {}, mazosData = {};
@@ -258,11 +259,14 @@
       const nombre = card.querySelector('.player-name')?.textContent.trim();
       const jug = listaCompleta.find(p => p.nickname === nombre);
       if (jug) {
-        jugadoresPublicosCache[jug.userKey || nombre] = jug;
-        verPerfilJugador(jug.userKey || nombre, jug.country);
+                window.jugadoresPublicosCache = window.jugadoresPublicosCache || {};
+window.jugadoresPublicosCache[jug.nickname || nombre] = jug;
+
+        verPerfilJugador(jug.nickname || nombre, jug.country);
       }
     };
   });
+
 
       }
 
@@ -429,7 +433,7 @@
             // 2. Base de datos flibustier (Español e Inglés + imágenes de Limitless)
             try {
               const hostGh = "https:" + "//raw.githubusercontent.com/";
-              const hostImg = "https:" + "https://digitaloceanspaces.com";
+              const hostImg = "https://digitaloceanspaces.com";
               const baseFlib = hostGh + "flibustier/pokemon-tcg-pocket-database/main/dist/";
 
               const [cardsEn, cardsEs] = await Promise.all([
@@ -1347,28 +1351,35 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
   };
 
   window.canjearLP=function(id){
-    const u=getUser();if(!u||!u.userKey)return typeof openModal==='function'?openModal():alert('Inicia sesión primero.');
-    const it=CATALOGO.find(x=>x.id===id),udb=jugadoresLive[u.userKey],lp=udb?(parseInt(udb.lp)||0):0;
-    if(!it||lp<it.costo)return alert('Te faltan puntos LP para este premio.');
-    let det='';
-    if(it.pedir){const r=prompt(it.preg);if(r===null)return;det=r.trim();if(!det)return alert('Debes escribir qué carta quieres.');}
-    if(!confirm('¿Canjear "'+it.titulo+'"'+(det?' ('+det+')':'')+' por '+it.costo+' LP? Se descontarán automáticamente.'))return;
-    const nuevo=lp-it.costo,f=new Date().toLocaleString();
-    db.ref('jugadores/'+u.userKey).update({lp:nuevo}).then(()=>{
-      u.lp=nuevo;localStorage.setItem('poklatino_user',JSON.stringify(u));
-      return b.ref('canjes_premios').push({userKey:u.userKey,nickname:udb.nickname||u.nickname,tcgId:udb.tcgId||u.tcgId||'',premio:it.titulo,detalle:det,costo:it.costo,estado:'pendiente',fecha:f});
-    }).then(()=>alert('🎉 ¡Canje exitoso! Se restaron '+it.costo+' LP. El creador ya ve tu pedido.'));
-  };
-  window.entregarCanje=k=>db.ref('canjes_premios/'+k).update({estado:'entregado'});
-  window.borrarCanje=k=>{if(confirm('¿Borrar este registro?'))db.ref('canjes_premios/'+k).remove();};
+  const u=getUser();if(!u)return typeof openModal==='function'?openModal():alert('Inicia sesión primero.');
+  const udb=(u.userKey&&jugadoresLive&&jugadoresLive[u.userKey])?jugadoresLive[u.userKey]:u;
+  const lp=parseInt(udb.lp)||parseInt(u.lp)||0;
+  const it=CATALOGO.find(x=>x.id===id);
+  if(!it||lp<it.costo)return alert('Te faltan puntos LP para este premio.');
+  let det='';
+  if(it.pedir){const r=prompt(it.preg);if(r===null)return;det=r.trim();if(!det)return alert('Debes escribir qué carta quieres.');}
+  if(!confirm('¿Canjear "'+it.titulo+'"'+(det?' ('+det+')':'')+' por '+it.costo+' LP? Se descontarán automáticamente.'))return;
+  const nuevo=lp-it.costo,f=new Date().toLocaleString();
+  const clave=u.userKey||(u.nickname||'').toLowerCase().trim();
+  u.lp=nuevo;localStorage.setItem('poklatino_user',JSON.stringify(u));
+  if(clave&&typeof db!=='undefined'){
+    db.ref('jugadores/'+clave).update({lp:nuevo});
+    db.ref('canjes_premios').push({userKey:clave,nickname:udb.nickname||u.nickname||clave,tcgId:udb.tcgId||u.tcgId||'',premio:it.titulo,detalle:det,costo:it.costo,estado:'pendiente',fecha:f});
+  }
+  renderPremios();
+  alert('¡Canje exitoso! Se restaron '+it.costo+' LP. El creador ya ve tu pedido.');
+};
 
-  setInterval(()=>{
-    if(typeof db!=='undefined'&&!window.premiosOk){
-      window.premiosOk=true;
-      db.ref('jugadores').on('value',s=>{jugadoresLive=s.val()||{};renderPremios();});
-      db.ref('canjes_premios').on('value',s=>{canjesData=s.val()||{};renderPremios();});
-    }
-  },800);
+window.entregarCanje=k=>db.ref('canjes_premios/'+k).update({estado:'entregado'});
+window.borrarCanje=k=>{if(confirm('¿Borrar este registro?'))db.ref('canjes_premios/'+k).remove();};
+
+setInterval(()=>{
+  if(typeof db!=='undefined'&&!window.premiosOk){
+    window.premiosOk=true;
+    db.ref('jugadores').on('value',s=>{jugadoresLive=s.val()||{};renderPremios();});
+    db.ref('canjes_premios').on('value',s=>{canjesData=s.val()||{};renderPremios();});
+  }
+},800);
 })();
 </script>
 <!-- === FIN: TIENDA DE PREMIOS POR LP === -->
@@ -1731,7 +1742,7 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
   function esModoCreador() {
     try {
       const u = JSON.parse(localStorage.getItem("poklatino_user") || "null");
-      const hayPanelAdmin = document.body.innerText.includes("MODO CREADOR") || document.body.innerText.includes("PANEL ADMIN") || !!document.getElementById("admSelectJug");
+      const hayPanelAdmin = !!document.getElementById("admSelectJug") || sessionStorage.getItem("poklatino_admin") === "true";
       return (u && (u.isAdmin || u.role === "admin" || u.role === "creador" || u.userKey === "admin")) || hayPanelAdmin;
     } catch (e) {
       return false;
@@ -1739,15 +1750,18 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
   }
 
   function abrirBuzon() {
-    document.getElementById("modalBuzon").classList.add("active");
+    const modal = document.getElementById("modalBuzon");
+    modal.classList.add("active");
 
+    // Siempre mostrar el formulario para que el usuario pueda enviar sugerencias/comentarios
+    document.getElementById("vistaJugador").style.display = "block";
+
+    // Si es creador, también mostrar la bandeja de mensajes recibidos debajo
     if (esModoCreador()) {
-      document.getElementById("vistaJugador").style.display = "none";
       document.getElementById("vistaCreador").style.display = "block";
       renderizarMensajes();
     } else {
       document.getElementById("vistaCreador").style.display = "none";
-      document.getElementById("vistaJugador").style.display = "block";
     }
   }
 
@@ -1765,42 +1779,65 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
       return;
     }
 
-    const mensajes = JSON.parse(localStorage.getItem("poklatino_mensajes") || "[]");
-    mensajes.unshift({
+    const nuevoMsg = {
       id: Date.now(),
       nick: nick,
       tipo: tipo,
       texto: texto,
       fecha: new Date().toLocaleDateString() + " " + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
-    });
+    };
 
+    const mensajes = JSON.parse(localStorage.getItem("poklatino_mensajes") || "[]");
+    mensajes.unshift(nuevoMsg);
     localStorage.setItem("poklatino_mensajes", JSON.stringify(mensajes));
+
+    // Guardar también en Firebase si está disponible para que el admin lo vea desde cualquier dispositivo
+    if (window.db) {
+      window.db.ref("buzon_sugerencias").push(nuevoMsg).catch(() => {});
+    }
 
     document.getElementById("buzonNick").value = "";
     document.getElementById("buzonMensaje").value = "";
-    alert("¡Mensaje enviado! Solo el creador podrá verlo.");
-    cerrarBuzon();
+    alert("¡Mensaje enviado! El creador podrá verlo.");
+    if (esModoCreador()) {
+      renderizarMensajes();
+    } else {
+      cerrarBuzon();
+    }
   }
 
   function renderizarMensajes() {
     const contenedor = document.getElementById("contenedorMensajes");
-    const mensajes = JSON.parse(localStorage.getItem("poklatino_mensajes") || "[]");
+    const locales = JSON.parse(localStorage.getItem("poklatino_mensajes") || "[]");
 
-    if (mensajes.length === 0) {
-      contenedor.innerHTML = "<p style='text-align:center; color:var(--text-muted); font-size:12px; padding:20px 0;'>No hay mensajes nuevos en el buzón.</p>";
-      return;
-    }
-
-    contenedor.innerHTML = mensajes.map(m => `
-      <div class="msg-card">
-        <div class="msg-top">
-          <span class="msg-tag">${m.tipo} • ${m.nick}</span>
-          <span class="msg-date">${m.fecha}</span>
+    const pintar = (lista) => {
+      if (!lista || lista.length === 0) {
+        contenedor.innerHTML = "<p style='text-align:center; color:var(--text-muted); font-size:12px; padding:14px 0;'>No hay mensajes nuevos en el buzón.</p>";
+        return;
+      }
+      contenedor.innerHTML = lista.map(m => `
+        <div class="msg-card">
+          <div class="msg-top">
+            <span class="msg-tag">${m.tipo} • ${m.nick}</span>
+            <span class="msg-date">${m.fecha || ''}</span>
+          </div>
+          <div class="msg-body">${m.texto}</div>
+          ${m.fbKey ? `<button class="msg-del" onclick="borrarMensajeFirebase('${m.fbKey}')">Eliminar mensaje</button>` : `<button class="msg-del" onclick="borrarMensaje(${m.id})">Eliminar mensaje</button>`}
         </div>
-        <div class="msg-body">${m.texto}</div>
-        <button class="msg-del" onclick="borrarMensaje(${m.id})">Eliminar mensaje</button>
-      </div>
-    `).join("");
+      `).join("");
+    };
+
+    pintar(locales);
+
+    if (window.db) {
+      window.db.ref("buzon_sugerencias").once("value").then(snap => {
+        const fbList = [];
+        snap.forEach(child => {
+          fbList.unshift(Object.assign({ fbKey: child.key }, child.val()));
+        });
+        if (fbList.length > 0) pintar(fbList);
+      }).catch(() => {});
+    }
   }
 
   function borrarMensaje(id) {
@@ -1808,6 +1845,11 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
     mensajes = mensajes.filter(m => m.id !== id);
     localStorage.setItem("poklatino_mensajes", JSON.stringify(mensajes));
     renderizarMensajes();
+  }
+
+  function borrarMensajeFirebase(fbKey) {
+    if (!window.db || !fbKey) return;
+    window.db.ref("buzon_sugerencias/" + fbKey).remove().then(() => renderizarMensajes());
   }
 </script>
 <script>
@@ -1886,102 +1928,32 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
 </div>
 
 <script>
-  let jugadoresPublicosCache = {};
-
-  setInterval(() => {
-    if (typeof db !== "undefined" && !window.perfilesPubSync) {
-      window.perfilesPubSync = true;
-      db.ref("jugadores").on("value", (snap) => {
-        jugadoresPublicosCache = snap.val() || {};
-      });
-    }
-  }, 500);
-
-    function verPerfilJugador(nickBuscado, paisTarjeta) {
-    const limpio = String(nickBuscado || "").trim().toLowerCase();
-    if (!limpio) return;
-
-    let jugador = Object.values(jugadoresPublicosCache).find(
-      (j) => j && (j.nickname || "").trim().toLowerCase() === limpio
-    );
-
-    // Lee tus datos directos de localStorage si tocaste tu propio perfil
-    try {
-      const miUsuario = JSON.parse(localStorage.getItem("poklatino_user") || "null");
-      if (miUsuario && (miUsuario.nickname || "").trim().toLowerCase() === limpio) {
-        jugador = { ...(jugador || {}), ...miUsuario };
-      }
-    } catch (e) {}
-
-    if (!jugador) {
-      jugador = { nickname: nickBuscado };
-    }
-
-    const avatarEl = document.getElementById("pubAvatar");
-    const foto = jugador.photo || jugador.avatar || jugador.foto;
-    if (foto) {
-          avatarEl.style.width = "72px"; avatarEl.style.height = "72px"; avatarEl.style.overflow = "hidden";
-    avatarEl.innerHTML = `<img src="${foto}" style="width:72px;height:72px;object-fit:cover;border-radius:50%;display:block;">`;
-  } else {
-    avatarEl.textContent = (jugador.nickname || nickBuscado || "?").charAt(0).toUpperCase();
-  }
-
-    document.getElementById("pubPais").textContent = jugador.country || paisTarjeta || "🌎 LATAM";
-    document.getElementById("pubNick").textContent = jugador.nickname || nickBuscado;
-    document.getElementById("pubId").textContent = "ID: " + (jugador.tcgId || "No disponible");
-    document.getElementById("pubLp").textContent = (jugador.lp || 0) + " LP";
-    document.getElementById("pubWr").textContent = jugador.wr || "0% WR";
-
-    const bioEl = document.getElementById("pubBio");
-    if (jugador.bio && jugador.bio.trim() !== "") {
-      bioEl.textContent = jugador.bio;
-      bioEl.style.color = "var(--text-main)";
-    } else {
-      bioEl.textContent = "Este jugador aún no ha agregado una descripción.";
-      bioEl.style.color = "var(--text-muted)";
-    }
-
-    document.getElementById("modalPerfilPublico").classList.add("active");
-  }
-
-  function cerrarPerfilPublico() {
-    document.getElementById("modalPerfilPublico").classList.remove("active");
-  }
-
-  document.addEventListener("click", function (e) {
-    if (e.target.closest(".expand-btn")) return;
-
-    const card = e.target.closest(".rank-card");
-    if (!card) return;
-
-    const nameEl = card.querySelector(".player-name");
-    const detailsEl = card.querySelector(".rank-details");
-    let paisExtraido = "🌎 LATAM";
-
-    // Extrae el país directamente de la tarjeta del ranking si está escrito ahí
-    if (detailsEl && detailsEl.textContent.includes("País:")) {
-      const partes = detailsEl.textContent.split("País:")[1].split("•");
-      if (partes[0]) paisExtraido = partes[0].trim();
-    }
-
-    if (nameEl) {
-      verPerfilJugador(nameEl.textContent, paisExtraido);
-    }
-  });
-
-// === 7. HISTORIAL DE CONEXIONES (PARA EL CREADOR) ===
+// === 7. HISTORIAL DE CONEXIONES Y 8. REPORTES DE VICTORIA (ESTABLE) ===
 (function() {
+  function getDb() {
+    if (window.db) return window.db;
+    if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) {
+      window.db = firebase.database();
+      return window.db;
+    }
+    return null;
+  }
+
   let accesoRegistradoEnSesion = false;
+  let listenerHistorialActivo = false;
+  let listenerReportesActivo = false;
 
   function registrarAccesoJugador() {
     if (accesoRegistradoEnSesion) return;
+    const database = getDb();
+    if (!database) return;
     try {
       const u = JSON.parse(localStorage.getItem('poklatino_user'));
-      if (u && u.nickname && typeof db !== 'undefined') {
+      if (u && u.nickname) {
         accesoRegistradoEnSesion = true;
         const ahora = new Date();
         const fechaHora = ahora.toLocaleDateString('es-PE') + ' ' + ahora.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-        db.ref('historial_accesos').push({
+        database.ref('historial_accesos').push({
           nickname: u.nickname,
           tcgId: u.tcgId || 'Sin ID',
           fecha: fechaHora,
@@ -1991,28 +1963,62 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
     } catch (e) {}
   }
 
-  function renderizarCajaHistorialAdmin() {
+  function asegurarCajaHistorial() {
     const caja6 = document.getElementById('btn-admin-borrar-jugador');
-    if (!caja6 || document.getElementById('box-admin-historial-accesos')) return;
+    if (!caja6) return null;
+    let caja7 = document.getElementById('box-admin-historial-accesos');
+    if (!caja7) {
+      caja7 = document.createElement('div');
+      caja7.id = 'box-admin-historial-accesos';
+      caja7.className = 'tourney-card';
+      caja7.style.borderColor = '#38bdf8';
+      caja7.style.marginTop = '12px';
+      caja7.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h4 style="font-size:11px;margin:0;color:#38bdf8;">7. HISTORIAL DE CONEXIONES (<span id="total-accesos-count">0</span>)</h4>
+          <button type="button" onclick="limpiarHistorialAccesos()" style="background:#dc2626;color:#fff;border:none;border-radius:4px;padding:3px 7px;font-size:9px;font-weight:800;cursor:pointer;">🗑️ Limpiar</button>
+        </div>
+        <div id="lista-historial-accesos" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px;">
+          <div style="font-size:11px;color:#94a3b8;text-align:center;">Sin conexiones registradas.</div>
+        </div>
+      `;
+      caja6.parentElement.appendChild(caja7);
+    }
+    return caja7;
+  }
 
-    const caja7 = document.createElement('div');
-    caja7.id = 'box-admin-historial-accesos';
-    caja7.className = 'tourney-card';
-    caja7.style.borderColor = '#38bdf8';
-    caja7.style.marginTop = '12px';
-    caja7.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <h4 style="font-size:11px;margin:0;color:#38bdf8;">7. HISTORIAL DE CONEXIONES (<span id="total-accesos-count">0</span>)</h4>
-        <button onclick="limpiarHistorialAccesos()" style="background:#dc2626;color:#fff;border:none;border-radius:4px;padding:3px 7px;font-size:9px;font-weight:800;cursor:pointer;">🗑️ Limpiar</button>
-      </div>
-      <div id="lista-historial-accesos" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px;">
-        <div style="font-size:11px;color:#94a3b8;text-align:center;">Cargando conexiones...</div>
-      </div>
-    `;
-    caja6.parentElement.appendChild(caja7);
+  function asegurarCajaReportes() {
+    const cajaRef = document.getElementById('box-admin-historial-accesos') || document.getElementById('btn-admin-borrar-jugador');
+    if (!cajaRef) return null;
+    let caja8 = document.getElementById('box-admin-reportes-win');
+    if (!caja8) {
+      caja8 = document.createElement('div');
+      caja8.id = 'box-admin-reportes-win';
+      caja8.className = 'tourney-card';
+      caja8.style.borderColor = '#10b981';
+      caja8.style.marginTop = '12px';
+      caja8.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h4 style="font-size:11px;margin:0;color:#10b981;">8. REPORTES DE VICTORIA (<span id="count-reportes-win">0 pendientes</span>)</h4>
+          <button type="button" onclick="limpiarReportesNuevoTorneo()" style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:9px;font-weight:800;cursor:pointer;">🗑️ Limpiar (Nuevo Torneo)</button>
+        </div>
+        <div id="lista-reportes-win" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px;">
+          <div style="font-size:11px;color:#94a3b8;text-align:center;">Sin reportes de victoria.</div>
+        </div>
+      `;
+      cajaRef.parentElement.appendChild(caja8);
+    }
+    return caja8;
+  }
 
-    if (typeof db !== 'undefined') {
-      db.ref('historial_accesos').on('value', snap => {
+  function suscribirFirebaseAdmin() {
+    const database = getDb();
+    if (!database) return;
+
+    if (!listenerHistorialActivo) {
+      listenerHistorialActivo = true;
+      database.ref('historial_accesos').on('value', snap => {
+        asegurarCajaHistorial();
         const datos = snap.val() || {};
         const lista = Object.values(datos).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
         const cont = document.getElementById('lista-historial-accesos');
@@ -2024,40 +2030,64 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
           cont.innerHTML = '<div style="font-size:11px;color:#94a3b8;text-align:center;">Aún no hay conexiones registradas.</div>';
           return;
         }
-
         cont.innerHTML = lista.map(item => `
           <div style="background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:6px 8px;display:flex;justify-content:space-between;align-items:center;">
             <div>
               <div style="font-size:11px;font-weight:800;color:#fff;">👤 ${item.nickname}</div>
-              <div style="font-size:9px;color:#64748b;">ID: ${item.tcgId}</div>
+              <div style="font-size:9px;color:#64748b;">ID: ${item.tcgId || 'Sin ID'}</div>
             </div>
-            <div style="font-size:10px;color:#38bdf8;font-weight:700;">🕒 ${item.fecha}</div>
+            <div style="font-size:10px;color:#38bdf8;font-weight:700;">🕒 ${item.fecha || ''}</div>
           </div>
-          `).join('');
-  }, err => {
-    const cont = document.getElementById('lista-historial-accesos');
-    if (cont) cont.innerHTML = '<div style="font-size:11px;color:#ef4444;text-align:center;">Error al leer historial: ' + err.message + '</div>';
-  });
-} else {
-  const caja = document.getElementById('box-admin-historial-accesos');
-  if (caja) caja.remove();
-  setTimeout(renderizarCajaHistorialAdmin, 800);
-}
-}
+        `).join('');
+      }, err => {
+        asegurarCajaHistorial();
+        const cont = document.getElementById('lista-historial-accesos');
+        if (cont) cont.innerHTML = '<div style="font-size:11px;color:#ef4444;text-align:center;">Error al leer historial: ' + err.message + '</div>';
+      });
+    }
 
-  window.limpiarHistorialAccesos = function() {
-    if (!confirm('¿Borrar todo el historial de conexiones?')) return;
-    if (typeof db !== 'undefined') db.ref('historial_accesos').remove();
-  };
+    if (!listenerReportesActivo) {
+      listenerReportesActivo = true;
+      database.ref('reportes_win').on('value', snap => {
+        asegurarCajaHistorial();
+        asegurarCajaReportes();
+        const datos = snap.val() || {};
+        const entries = Object.entries(datos).sort((a, b) => (b[1].timestamp || 0) - (a[1].timestamp || 0));
+        const cont = document.getElementById('lista-reportes-win');
+        const countEl = document.getElementById('count-reportes-win');
+        const pendientes = entries.filter(([, r]) => r.estado === 'pendiente').length;
+        if (countEl) countEl.textContent = pendientes + ' pendientes';
+        if (!cont) return;
 
-  setInterval(() => {
-    registrarAccesoJugador();
-    renderizarCajaHistorialAdmin();
-  }, 1500);
-})();
+        if (entries.length === 0) {
+          cont.innerHTML = '<div style="font-size:11px;color:#94a3b8;text-align:center;">Aún no hay reportes de victoria.</div>';
+          return;
+        }
+        cont.innerHTML = entries.map(([repId, r]) => {
+          const esPendiente = r.estado === 'pendiente';
+          return `
+            <div style="background:#0f172a;border:1px solid ${esPendiente ? '#facc15' : '#1e293b'};border-radius:8px;padding:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <span style="font-size:11px;font-weight:800;color:#fff;">🏆 ${r.nickname}</span>
+                <span style="font-size:9px;color:#94a3b8;">🕒 ${r.fecha || ''}</span>
+              </div>
+              <div style="font-size:9px;color:#64748b;margin-bottom:6px;">ID: ${r.tcgId || 'Sin ID'} • Estado: <strong style="color:${esPendiente ? '#facc15' : '#10b981'};">${(r.estado || '').toUpperCase()}</strong></div>
+              <img src="${r.imagen}" onclick="window.open('${r.imagen}','_blank')" title="Toca para ver en grande" style="width:100%;max-height:150px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid #334155;margin-bottom:6px;">
+              <div style="display:flex;gap:6px;">
+                ${esPendiente ? `<button type="button" onclick="aprobarReporteWin('${repId}', '${r.userKey || ''}', '${r.nickname}')" style="flex:1;background:#10b981;color:#fff;border:none;border-radius:5px;padding:6px;font-size:10px;font-weight:800;cursor:pointer;">✅ Aprobar Win (+LP)</button>` : ''}
+                <button type="button" onclick="rechazarReporteWin('${repId}')" style="flex:1;background:#ef4444;color:#fff;border:none;border-radius:5px;padding:6px;font-size:10px;font-weight:800;cursor:pointer;">🗑️ ${esPendiente ? 'Rechazar' : 'Borrar'}</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }, err => {
+        asegurarCajaReportes();
+        const cont = document.getElementById('lista-reportes-win');
+        if (cont) cont.innerHTML = '<div style="font-size:11px;color:#ef4444;text-align:center;">Error al leer reportes: ' + err.message + '</div>';
+      });
+    }
+  }
 
-// === 8. REPORTAR WIN CON CAPTURA (EN LLAVES + PANEL CREADOR) ===
-(function() {
   function comprimirCapturaWin(archivo, callback) {
     const reader = new FileReader();
     reader.onload = function(e) {
@@ -2079,6 +2109,7 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
   }
 
   window.iniciarReporteWin = function() {
+    const database = getDb();
     let u = null;
     try { u = JSON.parse(localStorage.getItem('poklatino_user')); } catch (e) {}
     if (!u || !u.nickname) {
@@ -2086,6 +2117,7 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
       if (typeof openModal === 'function') openModal();
       return;
     }
+    if (!database) return alert('No se encontró conexión con Firebase.');
 
     let input = document.getElementById('input-captura-win');
     if (!input) {
@@ -2106,154 +2138,230 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
         comprimirCapturaWin(file, function(base64Img) {
           const ahora = new Date();
           const fechaHora = ahora.toLocaleDateString('es-PE') + ' ' + ahora.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-               db.ref('reportes_win').push({
-        userKey: jugActual.userKey || '',
-        nickname: jugActual.nickname,
-        tcgId: jugActual.tcgId || 'Sin ID',
-        imagen: base64Img,
-        fecha: fechaHora,
-        estado: 'pendiente',
-        timestamp: Date.now()
-      }).then(() => {
-        if (jugActual.userKey) db.ref('jugadores/' + jugActual.userKey).update({ winReportado: true });
-        document.querySelectorAll('.btn-reportar-win-llaves').forEach(b => {
-          b.innerHTML = '&#9989; YA ENVIADO';
-          b.disabled = true;
-          b.style.background = '#334155';
-          b.style.cursor = 'not-allowed';
+          database.ref('reportes_win').push({
+            userKey: jugActual.userKey || '',
+            nickname: jugActual.nickname,
+            tcgId: jugActual.tcgId || 'Sin ID',
+            imagen: base64Img,
+            fecha: fechaHora,
+            estado: 'pendiente',
+            timestamp: Date.now()
+          }).then(() => {
+            if (jugActual.userKey) database.ref('jugadores/' + jugActual.userKey).update({ winReportado: true });
+            document.querySelectorAll('.btn-reportar-win-llaves').forEach(b => {
+              b.innerHTML = '✅ YA ENVIADO';
+              b.disabled = true;
+              b.style.background = '#334155';
+              b.style.cursor = 'not-allowed';
+            });
+            alert('¡Captura enviada! El creador revisará tu victoria pronto.');
+            input.value = '';
+          }).catch(err => alert('Error al enviar captura: ' + err.message));
         });
-        alert('¡Captura enviada! El creador revisará tu victoria pronto.');
-        input.value = '';
-      }).catch(err => alert('Error al enviar captura: ' + err.message));
-    });
-  };
-  input.click();
-};
-
-function inyectarBotonEnLlaves() {
-  const titulos = document.querySelectorAll('#view-torneos h4');
-  let jug = null;
-  try { jug = JSON.parse(localStorage.getItem('poklatino_user')); } catch (e) {}
-  titulos.forEach(h4 => {
-    if (h4.textContent.includes('Llaves del Torneo') && !h4.parentElement.querySelector('.btn-reportar-win-llaves')) {
-      const btn = document.createElement('button');
-      btn.className = 'btn-reportar-win-llaves';
-      btn.innerHTML = '&#128247; REPORTAR WIN (SUBIR CAPTURA)';
-      btn.style.cssText = 'width:100%;margin-bottom:10px;padding:9px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:900;cursor:pointer;letter-spacing:0.5px;box-shadow:0 2px 8px rgba(16,185,129,0.3);';
-      btn.onclick = window.iniciarReporteWin;
-      h4.insertAdjacentElement('afterend', btn);
-      if (jug && jug.userKey && typeof db !== 'undefined') {
-        db.ref('jugadores/' + jug.userKey + '/winReportado').on('value', s => {
-          if (s.val() === true) {
-            btn.innerHTML = '&#9989; YA ENVIADO';
-            btn.disabled = true;
-            btn.style.background = '#334155';
-            btn.style.cursor = 'not-allowed';
-          } else {
-            btn.innerHTML = '&#128247; REPORTAR WIN (SUBIR CAPTURA)';
-            btn.disabled = false;
-            btn.style.background = 'linear-gradient(135deg,#10b981,#059669)';
-            btn.style.cursor = 'pointer';
-          }
-        });
-      }
+      };
     }
-  });
-}
+    input.click();
+  };
 
-  function renderizarCajaReportesAdmin() {
-    const cajaRef = document.getElementById('box-admin-historial-accesos') || document.getElementById('btn-admin-borrar-jugador');
-    if (!cajaRef || document.getElementById('box-admin-reportes-win')) return;
-
-    const caja8 = document.createElement('div');
-    caja8.id = 'box-admin-reportes-win';
-    caja8.className = 'tourney-card';
-    caja8.style.borderColor = '#10b981';
-    caja8.style.marginTop = '12px';
-    caja8.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h4 style="font-size:11px;margin:0;color:#10b981;">8. REPORTES DE VICTORIA (<span id="count-reportes-win">0</span>)</h4><button onclick="if(confirm('¿Borrar TODOS los reportes y habilitar el botón para un nuevo torneo?')){db.ref('reportes_win').remove();db.ref('jugadores').once('value',s=>{s.forEach(c=>{c.ref.update({winReportado:false});});});}" style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:9px;font-weight:800;cursor:pointer;">&#128465; Limpiar (Nuevo Torneo)</button></div>
-
-      <div id="lista-reportes-win" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px;">
-        <div style="font-size:11px;color:#94a3b8;text-align:center;">Cargando reportes...</div>
-      </div>
-    `;
-    cajaRef.parentElement.appendChild(caja8);
-
-    if (typeof db !== 'undefined') {
-      db.ref('reportes_win').on('value', snap => {
-        const datos = snap.val() || {};
-        const entries = Object.entries(datos).sort((a, b) => (b[1].timestamp || 0) - (a[1].timestamp || 0));
-        const cont = document.getElementById('lista-reportes-win');
-        const countEl = document.getElementById('count-reportes-win');
-        const pendientes = entries.filter(([, r]) => r.estado === 'pendiente').length;
-        if (countEl) countEl.textContent = pendientes + ' pendientes';
-        if (!cont) return;
-
-        if (entries.length === 0) {
-          cont.innerHTML = '<div style="font-size:11px;color:#94a3b8;text-align:center;">Aún no hay reportes de victoria.</div>';
-          return;
+  function inyectarBotonEnLlaves() {
+    const database = getDb();
+    const titulos = document.querySelectorAll('#view-torneos h4');
+    let jug = null;
+    try { jug = JSON.parse(localStorage.getItem('poklatino_user')); } catch (e) {}
+    titulos.forEach(h4 => {
+      if (h4.textContent.includes('Llaves del Torneo') && !h4.parentElement.querySelector('.btn-reportar-win-llaves')) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-reportar-win-llaves';
+        btn.innerHTML = '📷 REPORTAR WIN (SUBIR CAPTURA)';
+        btn.style.cssText = 'width:100%;margin-bottom:10px;padding:9px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:900;cursor:pointer;letter-spacing:0.5px;box-shadow:0 2px 8px rgba(16,185,129,0.3);';
+        btn.onclick = window.iniciarReporteWin;
+        h4.insertAdjacentElement('afterend', btn);
+        if (jug && jug.userKey && database && !btn.dataset.syncBound) {
+          btn.dataset.syncBound = '1';
+          database.ref('jugadores/' + jug.userKey + '/winReportado').on('value', s => {
+            if (s.val() === true) {
+              btn.innerHTML = '✅ YA ENVIADO';
+              btn.disabled = true;
+              btn.style.background = '#334155';
+              btn.style.cursor = 'not-allowed';
+            } else {
+              btn.innerHTML = '📷 REPORTAR WIN (SUBIR CAPTURA)';
+              btn.disabled = false;
+              btn.style.background = 'linear-gradient(135deg,#10b981,#059669)';
+              btn.style.cursor = 'pointer';
+            }
+          });
         }
+      }
+    });
+  }
 
-        cont.innerHTML = entries.map(([repId, r]) => {
-          const esPendiente = r.estado === 'pendiente';
-          return `
-            <div style="background:#0f172a;border:1px solid ${esPendiente ? '#facc15' : '#1e293b'};border-radius:8px;padding:8px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                <span style="font-size:11px;font-weight:800;color:#fff;">🏆 ${r.nickname}</span>
-                <span style="font-size:9px;color:#94a3b8;">🕒 ${r.fecha}</span>
-              </div>
-              <div style="font-size:9px;color:#64748b;margin-bottom:6px;">ID: ${r.tcgId} • Estado: <strong style="color:${esPendiente ? '#facc15' : '#10b981'};">${r.estado.toUpperCase()}</strong></div>
-              <img src="${r.imagen}" onclick="window.open('${r.imagen}','_blank')" title="Toca para ver en grande" style="width:100%;max-height:150px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid #334155;margin-bottom:6px;">
-              <div style="display:flex;gap:6px;">
-                ${esPendiente ? `<button onclick="aprobarReporteWin('${repId}', '${r.userKey}', '${r.nickname}')" style="flex:1;background:#10b981;color:#fff;border:none;border-radius:5px;padding:6px;font-size:10px;font-weight:800;cursor:pointer;">✅ Aprobar Win (+LP)</button>` : ''}
-                <button onclick="rechazarReporteWin('${repId}')" style="flex:1;background:#ef4444;color:#fff;border:none;border-radius:5px;padding:6px;font-size:10px;font-weight:800;cursor:pointer;">🗑️ ${esPendiente ? 'Rechazar' : 'Borrar'}</button>
-              </div>
-            </div>
-          `;
-          }).join('');
-  }, err => {
-    const cont = document.getElementById('lista-reportes-win');
-    if (cont) cont.innerHTML = '<div style="font-size:11px;color:#ef4444;text-align:center;">Error al leer reportes: ' + err.message + '</div>';
-  });
-} else {
-  const caja = document.getElementById('box-admin-reportes-win');
-  if (caja) caja.remove();
-  setTimeout(renderizarCajaReportesAdmin, 800);
-}
-}
+  window.limpiarHistorialAccesos = function() {
+    const database = getDb();
+    if (!database || !confirm('¿Borrar todo el historial de conexiones?')) return;
+    database.ref('historial_accesos').remove();
+  };
 
-    window.aprobarReporteWin = function(repId, userKey, nickname) {
+  window.limpiarReportesNuevoTorneo = function() {
+    const database = getDb();
+    if (!database || !confirm('¿Borrar TODOS los reportes y habilitar el botón para un nuevo torneo?')) return;
+    database.ref('reportes_win').remove();
+    database.ref('jugadores').once('value', s => s.forEach(c => c.ref.update({ winReportado: false })));
+  };
+
+  window.aprobarReporteWin = function(repId, userKey, nickname) {
+    const database = getDb();
+    if (!database) return;
     const puntosStr = prompt(`¿Cuántos LP quieres sumar a ${nickname} por esta victoria?`, '25');
     if (puntosStr === null) return;
-    const puntos = parseInt(puntosStr);
+    const puntos = parseInt(puntosStr, 10);
     if (isNaN(puntos)) return alert('Escribe un número válido de LP.');
-
     if (userKey) {
-      db.ref('jugadores/' + userKey + '/lp').transaction(actual => (parseInt(actual) || 0) + puntos);
-      db.ref('jugadores/' + userKey).update({ winReportado: false });
+      database.ref('jugadores/' + userKey + '/lp').transaction(actual => (parseInt(actual, 10) || 0) + puntos);
+      database.ref('jugadores/' + userKey).update({ winReportado: false });
     }
-    db.ref('reportes_win/' + repId + '/estado').set('aprobado');
+    database.ref('reportes_win/' + repId + '/estado').set('aprobado');
     alert(`¡Victoria aprobada! Se sumaron +${puntos} LP a ${nickname}.`);
   };
 
   window.rechazarReporteWin = function(repId) {
-    if (!confirm('¿Seguro que quieres rechazar/borrar este reporte?')) return;
-    db.ref('reportes_win/' + repId).once('value', s => {
+    const database = getDb();
+    if (!database || !confirm('¿Seguro que quieres rechazar/borrar este reporte?')) return;
+    database.ref('reportes_win/' + repId).once('value', s => {
       const val = s.val();
-      if (val && val.userKey) db.ref('jugadores/' + val.userKey).update({ winReportado: false });
-      db.ref('reportes_win/' + repId).remove();
+      if (val && val.userKey) database.ref('jugadores/' + val.userKey).update({ winReportado: false });
+      database.ref('reportes_win/' + repId).remove();
     });
   };
 
-
   setInterval(() => {
+    registrarAccesoJugador();
     inyectarBotonEnLlaves();
-    renderizarCajaReportesAdmin();
+    asegurarCajaHistorial();
+    asegurarCajaReportes();
+    suscribirFirebaseAdmin();
   }, 1200);
 })();
-
 </script>
 
+<script>
+(function() {
+  let cacheJugadores = {};
+
+  function getDatabase() {
+    if (window.db) return window.db;
+    if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) {
+      window.db = firebase.database();
+      return window.db;
+    }
+    return null;
+  }
+
+  function suscribirJugadores() {
+    const database = getDatabase();
+    if (!database || window.__perfilPubSync) return;
+    window.__perfilPubSync = true;
+    database.ref('jugadores').on('value', snap => {
+      cacheJugadores = snap.val() || {};
+    });
+  }
+
+  function buscarJugador(nick) {
+    const objetivo = String(nick || '').trim().toLowerCase();
+    const lista = Object.values(cacheJugadores || {});
+    let encontrado = lista.find(j => j && String(j.nickname || '').trim().toLowerCase() === objetivo);
+
+    try {
+      const localUser = JSON.parse(localStorage.getItem('poklatino_user') || 'null');
+      if (localUser && String(localUser.nickname || '').trim().toLowerCase() === objetivo) {
+        encontrado = Object.assign({}, encontrado || {}, localUser);
+      }
+    } catch (e) {}
+
+    return encontrado || { nickname: nick };
+  }
+
+  window.verPerfilJugador = function(nickBuscado, paisTarjeta) {
+    const modal = document.getElementById('modalPerfilPublico');
+    if (!modal) return;
+
+    const jug = buscarJugador(nickBuscado);
+    const nombre = jug.nickname || nickBuscado || 'Jugador';
+    const foto = jug.avatarUrl || jug.avatar || jug.photo || jug.foto || '';
+
+    const avatarEl = document.getElementById('pubAvatar');
+    if (avatarEl) {
+      avatarEl.innerHTML = foto
+        ? `<img src="${foto}" alt="${nombre}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;">`
+        : nombre.charAt(0).toUpperCase();
+    }
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+
+    setTxt('pubPais', jug.country || paisTarjeta || '🌎 LATAM');
+    setTxt('pubNick', nombre);
+    setTxt('pubId', 'ID: ' + (jug.tcgId || 'No disponible'));
+    setTxt('pubLp', (jug.lp || 0) + ' LP');
+    setTxt('pubWr', jug.wr || '0% WR');
+
+    const bioEl = document.getElementById('pubBio');
+    if (bioEl) {
+      if (jug.bio && String(jug.bio).trim()) {
+        bioEl.textContent = jug.bio;
+        bioEl.style.color = 'var(--text-main)';
+      } else {
+        bioEl.textContent = 'Este jugador aún no ha agregado una descripción.';
+        bioEl.style.color = 'var(--text-muted)';
+      }
+    }
+
+    modal.classList.add('active');
+    modal.style.setProperty('display', 'flex', 'important');
+    modal.style.setProperty('opacity', '1', 'important');
+    modal.style.setProperty('visibility', 'visible', 'important');
+    modal.style.setProperty('z-index', '999999', 'important');
+  };
+
+  window.cerrarPerfilPublico = function() {
+    const modal = document.getElementById('modalPerfilPublico');
+    if (!modal) return;
+    modal.classList.remove('active');
+    modal.style.setProperty('display', 'none', 'important');
+  };
+
+  document.addEventListener('click', function(e) {
+    if (e.target.closest('.expand-btn')) return;
+    const card = e.target.closest('.rank-card');
+    if (!card) return;
+
+    const nameEl = card.querySelector('.player-name');
+    if (!nameEl) return;
+
+    let pais = '';
+    const detailsEl = card.querySelector('.rank-details');
+    if (detailsEl && detailsEl.textContent.includes('País:')) {
+      pais = detailsEl.textContent.split('País:')[1].split('•')[0].trim();
+    }
+
+    const nick = nameEl.textContent.trim();
+    const database = getDatabase();
+    if (database && !Object.keys(cacheJugadores).length) {
+      database.ref('jugadores').once('value').then(snap => {
+        cacheJugadores = snap.val() || {};
+        window.verPerfilJugador(nick, pais);
+      });
+    } else {
+      window.verPerfilJugador(nick, pais);
+    }
+  }, true);
+
+  setInterval(suscribirJugadores, 1000);
+})();
+</script>
 
 </body>
 </html>
