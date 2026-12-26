@@ -41,10 +41,10 @@
     .top-1 .pos { color: var(--gold); font-size: 16px; }
     .avatar { width: 40px; height: 40px; border-radius: 10px; background: #1e2536; border: 1.5px solid #334155; display: grid; place-items: center; font-weight: 800; font-size: 15px; position: relative; flex-shrink: 0; }
     .top-1 .avatar { border-color: var(--gold); }
-    .medal-dot { position: absolute; bottom: -4px; right: -4px; width: 16px; height: 16px; border-radius: 50%; background: #090b10; font-size: 10px; display: grid; place-items: center; }
+        .medal-dot { position: absolute; bottom: -2px; right: -2px; width: 17px; height: 17px; border-radius: 50%; background: #090b10; font-size: 10px; display: flex; align-items: center; justify-content: center; line-height: 0; padding: 0 0 1px 0; text-align: center; }
     .player-info { flex: 1; min-width: 0; }
     .player-name { font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
-    .streak-badge { display: inline-flex; align-items: center; gap: 4px; background: linear-gradient(90deg, #ff1e56, #ff6b00); color: #fff; font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 20px; }
+      .streak-badge { display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: linear-gradient(90deg, #ff1e56, #ff6b00); color: #fff; font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 6px; line-height: 1; }
     .points-col { text-align: right; }
     .lp-val { font-weight: 900; font-size: 14px; color: var(--orange-lp); }
     .pp-val { font-size: 10px; font-weight: 700; color: var(--text-muted); margin-top: 2px; }
@@ -70,6 +70,9 @@
     .modal-backdrop.open { display: flex; }
     .modal-box { width: 100%; max-width: 360px; background: var(--bg-card); border: 1px solid var(--neon-pink); border-radius: 14px; padding: 18px; }
     .modal-input { width: 100%; background: #090b10; border: 1px solid #2d3748; color: #fff; padding: 10px; border-radius: 8px; margin: 6px 0; font-size: 13px; }
+  .avatar { overflow: hidden !important; position: relative !important; }
+  .avatar img { width: 100% !important; height: 100% !important; object-fit: cover !important; }
+
   </style>
 </head>
 
@@ -106,15 +109,6 @@
       </div>
       <div class="table-head"><span># / ENTRENADOR</span><span>PUNTOS LP</span></div>
       <div class="rank-list">
-        <div class="rank-card top-1">
-          <div class="rank-main">
-            <div class="pos">1</div><div class="avatar">K<span class="medal-dot">👑</span></div>
-            <div class="player-info"><div class="player-name">Kaito_TCG</div><div class="streak-badge">🔥 6 RACHA</div></div>
-            <div class="points-col"><div class="lp-val">1,450 LP</div><div class="pp-val">78% WR</div></div>
-            <button class="expand-btn" onclick="this.closest('.rank-card').classList.toggle('expanded')">▾</button>
-          </div>
-          <div class="rank-details">País: 🇵🇪 Perú • Partidas: 42V - 12D</div>
-        </div>
       </div>
     </div>
     <div id="view-torneos" class="section-view">
@@ -1152,7 +1146,7 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
     });
 
     // 2. Refleja las fotos en el cuadrado pequeño del Ranking y modal público desde Firebase
-  function reflejarFotosEnRanking() {
+  function reflejarFotosEnRanking() { return;
   const todosLosDivs = document.querySelectorAll('div, span');
   const listaJugadores = Object.values(avataresFirebase);
 
@@ -1326,10 +1320,15 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
 (function(){
   let canjesData={},jugadoresLive={};
   const CATALOGO=[
-    {id:'oak_1000',costo:1000,badge:'👑 1,000 LP',titulo:'Carta Profesor Oak (Oak)',desc:'Canjea 1,000 LP por una carta oficial de Profesor Oak. Se descontarán 1,000 LP automáticamente al confirmar.',pedir:false},
-    {id:'partidario_800',costo:800,badge:'🌟 800 LP',titulo:'Cualquier Partidario Full Art',desc:'Elige cualquier carta de Partidario Full Art disponible. Se descontarán 800 LP automáticamente.',pedir:true,preg:'Escribe el nombre del Partidario Full Art que deseas:'},
-    {id:'pokemon_500',costo:500,badge:'🌈 500 LP',titulo:'Cualquier Full Art de Pokémon o Rainbow',desc:'Elige cualquier carta Pokémon Full Art o Rainbow. Se descontarán 500 LP automáticamente.',pedir:true,preg:'Escribe el nombre del Pokémon Full Art o Rainbow que deseas:'}
-  ];
+  {id:'pase_premium_3000',costo:3000,badge:'👑 3,000 LP',titulo:'Pase Premium',desc:'Canjea 3,000 LP por un Pase Premium oficial. Se descontarán 3,000 LP automáticamente al confirmar.'},
+  {id:'oak_1000',costo:1000,badge:'👑 1,000 LP',titulo:'Carta Profesor Oak (Oak)',desc:'Canjea 1,000 LP por una carta oficial de Profesor Oak. Se descontarán 1,000 LP automáticamente al confirmar.'},
+  {id:'partidario_800',costo:800,badge:'⭐ 800 LP',titulo:'Cualquier Partidario Full Art',desc:'Elige cualquier carta de Partidario Full Art disponible. Se descontarán 800 LP automáticamente.'},
+  {id:'shiny_2estrellas_600',costo:600,badge:'✨ 600 LP',titulo:'Carta Shiny de 2 Estrellas',desc:'Elige cualquier carta Shiny de 2 estrellas disponible. Se descontarán 600 LP automáticamente al confirmar.'},
+  {id:'pokemon_500',costo:500,badge:'🌈 500 LP',titulo:'Cualquier Full Art de Pokémon o Rainbow',desc:'Elige cualquier carta Pokémon Full Art o Rainbow. Se descontarán 500 LP automáticamente.'},
+  {id:'shiny_1estrella_300',costo:300,badge:'✨ 300 LP',titulo:'Carta Shiny de 1 Estrella',desc:'Elige cualquier carta Shiny de 1 estrella disponible. Se descontarán 300 LP automáticamente al confirmar.'},
+  {id:'fullart_1estrella_100',costo:100,badge:'⭐ 100 LP',titulo:'Carta Full Art de 1 Estrella',desc:'Elige cualquier carta Full Art de 1 estrella disponible. Se descontarán 100 LP automáticamente al confirmar.'}
+];
+
   const getUser=()=>{try{return JSON.parse(localStorage.getItem('poklatino_user'));}catch(e){return null;}};
 
   window.renderPremios=function(){
@@ -1590,6 +1589,417 @@ setInterval(()=>{
 })();
 </script>
 <!-- === FIN: ESTAMPITAS DE ASISTENCIA SEMANAL === -->
+<!-- === INICIO: RULETA DIARIA EN PREMIOS === -->
+<style>
+  .ruleta-banner { background: linear-gradient(135deg, rgba(250,204,21,0.16), rgba(234,179,8,0.05)); border: 1.5px solid #facc15; border-radius: 14px; padding: 14px; margin-bottom: 14px; text-align: center; box-shadow: 0 0 18px rgba(250,204,21,0.15); }
+  .btn-ruleta-gold { background: linear-gradient(90deg, #facc15, #f59e0b); color: #090b10; border: none; border-radius: 10px; padding: 11px 16px; font-weight: 900; font-size: 12px; width: 100%; cursor: pointer; box-shadow: 0 4px 14px rgba(250,204,21,0.35); transition: transform 0.15s; text-transform: uppercase; letter-spacing: 0.5px; }
+  .btn-ruleta-gold:active { transform: scale(0.98); }
+  .btn-ruleta-gold:disabled { background: #21262d; color: #8b949e; box-shadow: none; cursor: not-allowed; }
+  .ruleta-wheel-wrap { position: relative; width: 220px; height: 220px; margin: 14px auto; }
+  .ruleta-pointer { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 22px; z-index: 5; filter: drop-shadow(0 2px 4px #000); }
+  .ruleta-wheel { width: 100%; height: 100%; border-radius: 50%; border: 4px solid #facc15; box-shadow: 0 0 20px rgba(250,204,21,0.4); transition: transform 4.2s cubic-bezier(0.15, 0.85, 0.25, 1); position: relative; overflow: hidden; background: conic-gradient(#1e293b 0deg 60deg, #0f172a 60deg 120deg, #1e293b 120deg 180deg, #0f172a 180deg 240deg, #1e293b 240deg 300deg, #b45309 300deg 360deg); }
+  .ruleta-label { position: absolute; top: 50%; left: 50%; width: 50%; transform-origin: 0% 50%; text-align: right; padding-right: 16px; font-size: 11px; font-weight: 900; color: #fff; box-sizing: border-box; }
+</style>
+
+<script>
+(function(){
+  const PREMIOS_RULETA = [
+    { texto: '+2 LP',  lp: 2,  peso: 42, angulo: 330 },
+    { texto: '+5 LP',  lp: 5,  peso: 28, angulo: 270 },
+    { texto: '+8 LP',  lp: 8,  peso: 15, angulo: 210 },
+    { texto: '+10 LP', lp: 10, peso: 10, angulo: 150 },
+    { texto: '+20 LP', lp: 20, peso: 4,  angulo: 90  },
+    { texto: '👑 +50 LP', lp: 50, peso: 1, angulo: 30 }
+  ];
+
+  function getDatabase(){
+    if(typeof db!=='undefined')return db;
+    if(typeof firebase!=='undefined'&&firebase.database)return firebase.database();
+    return null;
+  }
+  function getUser(){try{return JSON.parse(localStorage.getItem('poklatino_user'));}catch(e){return null;}}
+  function fechaHoy(){
+    const h=new Date();
+    return h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0');
+  }
+
+  function asegurarModalRuleta(){
+    let m=document.getElementById('modalRuletaDiaria');
+    if(!m){
+      m=document.createElement('div');
+      m.id='modalRuletaDiaria';
+      m.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:10000;align-items:center;justify-content:center;padding:16px;';
+      m.innerHTML='<div style="background:linear-gradient(160deg,#161b22,#0d1117);border:1.5px solid #facc15;border-radius:16px;max-width:340px;width:100%;padding:18px;text-align:center;box-shadow:0 12px 35px rgba(0,0,0,0.85);">'
+        +'<div style="display:flex;justify-content:space-between;align-items:center;">'
+          +'<span style="font-size:13px;font-weight:900;color:#facc15;">🎰 RULETA DIARIA DE LP</span>'
+          +'<button type="button" onclick="cerrarRuletaDiaria()" style="background:#21262d;border:none;color:#fff;width:26px;height:26px;border-radius:50%;font-size:13px;cursor:pointer;">✖</button>'
+        +'</div>'
+        +'<p style="font-size:11px;color:#8b949e;margin:6px 0 10px;">Gira gratis todos los días y suma hasta <strong style="color:#facc15;">+50 LP</strong> automáticamente a tu cuenta.</p>'
+        +'<div class="ruleta-wheel-wrap">'
+          +'<div class="ruleta-pointer">🔻</div>'
+          +'<div id="disco-ruleta" class="ruleta-wheel">'
+            +'<div class="ruleta-label" style="transform:translateY(-50%) rotate(-60deg);">+2 LP</div>'
+            +'<div class="ruleta-label" style="transform:translateY(-50%) rotate(0deg);">+5 LP</div>'
+            +'<div class="ruleta-label" style="transform:translateY(-50%) rotate(60deg);">+8 LP</div>'
+            +'<div class="ruleta-label" style="transform:translateY(-50%) rotate(120deg);">+10 LP</div>'
+            +'<div class="ruleta-label" style="transform:translateY(-50%) rotate(180deg);">+20 LP</div>'
+            +'<div class="ruleta-label" style="transform:translateY(-50%) rotate(240deg);color:#facc15;">👑 +50</div>'
+          +'</div>'
+        +'</div>'
+        +'<button type="button" id="btn-girar-ahora" class="btn-ruleta-gold" onclick="ejecutarGiroRuleta()">🎰 GIRAR AHORA (GRATIS)</button>'
+        +'<div id="msg-ruleta" style="font-size:11px;color:#4ade80;font-weight:800;margin-top:10px;min-height:16px;"></div>'
+      +'</div>';
+      document.body.appendChild(m);
+    }
+    return m;
+  }
+
+  function inyectarBannerPremios(){
+    const view=document.getElementById('view-premios');
+    if(!view || document.getElementById('box-ruleta-premios'))return;
+    const u=getUser();
+    const box=document.createElement('div');
+    box.id='box-ruleta-premios';
+    box.className='ruleta-banner';
+    box.innerHTML='<div style="font-size:11px;font-weight:900;color:#facc15;letter-spacing:0.5px;">✨ RULETA DIARIA DE LA SUERTE ✨</div>'
+      +'<div style="font-size:12px;color:#e6edf3;margin:4px 0 10px;">Gira gratis cada día y suma de <strong>+2 LP</strong> hasta <strong>+50 LP</strong> al instante.</div>'
+      +'<button type="button" id="btn-abrir-ruleta-banner" class="btn-ruleta-gold" onclick="abrirRuletaDiaria()">'
+      +(u && u.userKey ? '🎰 RECLAMAR 1 GIRO GRATIS DIARIO' : '🔒 ENTRA PARA TU GIRO DIARIO')
+      +'</button>';
+    view.insertBefore(box, view.firstChild);
+  }
+
+  window.abrirRuletaDiaria=function(){
+    const u=getUser();
+    if(!u || !u.userKey) return typeof openModal==='function'?openModal():alert('Inicia sesión primero para usar tu giro diario.');
+    const m=asegurarModalRuleta();
+    m.style.display='flex';
+    const btn=document.getElementById('btn-girar-ahora');
+    const msg=document.getElementById('msg-ruleta');
+    const database=getDatabase();
+    if(database){
+      database.ref('jugadores/'+u.userKey+'/ruletaDia').once('value').then(snap=>{
+        if(snap.val()===fechaHoy()){
+          if(btn){btn.disabled=true;btn.textContent='✅ GIRO DE HOY USADO (VUELVE MAÑANA)';}
+          if(msg)msg.textContent='Ya usaste tu giro gratis hoy. ¡Regresa mañana!';
+        }else{
+          if(btn){btn.disabled=false;btn.textContent='🎰 GIRAR AHORA (GRATIS)';}
+          if(msg)msg.textContent='';
+        }
+      });
+    }
+  };
+
+  window.cerrarRuletaDiaria=function(){
+    const m=document.getElementById('modalRuletaDiaria');
+    if(m)m.style.display='none';
+  };
+
+  let girando=false;
+  window.ejecutarGiroRuleta=function(){
+    if(girando)return;
+    const u=getUser(), database=getDatabase();
+    if(!u || !u.userKey || !database)return;
+    const hoy=fechaHoy();
+    const btn=document.getElementById('btn-girar-ahora');
+    const msg=document.getElementById('msg-ruleta');
+    girando=true;
+    if(btn){btn.disabled=true;btn.textContent='⏳ GIRANDO RULETA...';}
+
+    database.ref('jugadores/'+u.userKey).once('value').then(snap=>{
+      const data=snap.val()||{};
+      if(data.ruletaDia===hoy){
+        girando=false;
+        if(btn)btn.textContent='✅ GIRO DE HOY USADO';
+        return alert('Ya usaste tu giro gratis de hoy. Vuelve mañana.');
+      }
+
+      const rand=Math.random()*100;
+      let acum=0, elegido=PREMIOS_RULETA[0];
+      for(const p of PREMIOS_RULETA){acum+=p.peso;if(rand<=acum){elegido=p;break;}}
+
+      const disco=document.getElementById('disco-ruleta');
+      const vueltas=360*6 + elegido.angulo;
+      if(disco)disco.style.transform='rotate('+vueltas+'deg)';
+
+      setTimeout(()=>{
+        const nuevoLP=(parseInt(data.lp)||0)+elegido.lp;
+        database.ref('jugadores/'+u.userKey).update({lp:nuevoLP,ruletaDia:hoy}).then(()=>{
+          u.lp=nuevoLP;
+          localStorage.setItem('poklatino_user',JSON.stringify(u));
+          if(typeof renderPremios==='function')renderPremios();
+          if(msg)msg.textContent='🎉 ¡GANASTE '+elegido.texto+'! Se sumaron automáticamente (Total: '+nuevoLP+' LP)';
+          if(btn)btn.textContent='✅ +' + elegido.lp + ' LP SUMADOS A TU CUENTA';
+          girando=false;
+        });
+      },4300);
+    });
+  };
+
+  setInterval(inyectarBannerPremios, 600);
+})();
+</script>
+<!-- === FIN: RULETA DIARIA EN PREMIOS === -->
+<!-- === INICIO: SISTEMA DE REFERIDOS INSTANTÁNEO (+25 LP) === -->
+<style>
+  @keyframes brilloRef {
+    0%, 100% { box-shadow: 0 0 18px rgba(0, 229, 255, 0.22), inset 0 0 12px rgba(0, 229, 255, 0.08); }
+    50% { box-shadow: 0 0 28px rgba(250, 204, 21, 0.32), inset 0 0 16px rgba(0, 229, 255, 0.14); }
+  }
+  .ref-card-vip {
+    background: linear-gradient(145deg, #0f172a 0%, #111827 55%, #172554 100%);
+    border: 1.5px solid #00e5ff;
+    border-radius: 16px;
+    padding: 16px;
+    margin: 16px 0;
+    text-align: left;
+    position: relative;
+    overflow: hidden;
+    animation: brilloRef 3.5s infinite ease-in-out;
+  }
+  .ref-card-vip::before {
+    content: '🎁';
+    position: absolute;
+    right: -8px;
+    top: -10px;
+    font-size: 64px;
+    opacity: 0.08;
+    pointer-events: none;
+  }
+  .ref-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .ref-badge-gold {
+    background: linear-gradient(90deg, #facc15, #f59e0b);
+    color: #090b10;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 3px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.4px;
+    box-shadow: 0 2px 10px rgba(250, 204, 21, 0.4);
+  }
+  .ref-count-pill {
+    background: rgba(0, 229, 255, 0.16);
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    color: #00e5ff;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .ref-heading {
+    font-size: 14px;
+    font-weight: 900;
+    color: #ffffff;
+    margin-bottom: 4px;
+    letter-spacing: 0.3px;
+  }
+  .ref-subtext {
+    font-size: 11px;
+    color: #cbd5e1;
+    line-height: 1.45;
+    margin-bottom: 12px;
+  }
+  .ref-link-box {
+    display: flex;
+    align-items: center;
+    background: #090b10;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 4px;
+    gap: 6px;
+  }
+  .ref-link-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #38bdf8;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 8px;
+    outline: none;
+    width: 100%;
+  }
+  .btn-ref-action {
+    background: linear-gradient(90deg, #00e5ff, #0284c7);
+    color: #090b10;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 900;
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 3px 12px rgba(0, 229, 255, 0.35);
+    transition: transform 0.15s;
+  }
+  .btn-ref-action:active { transform: scale(0.96); }
+</style>
+
+<script>
+(function(){
+  function getDatabase(){
+    if(typeof db!=='undefined')return db;
+    if(typeof firebase!=='undefined'&&firebase.database)return firebase.database();
+    return null;
+  }
+  function getUser(){try{return JSON.parse(localStorage.getItem('poklatino_user'));}catch(e){return null;}}
+
+  // 1. Detectar si entra por enlace de invitación (?ref=USUARIO)
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const refParam = params.get('ref');
+    if (refParam && refParam.trim().length > 1) {
+      localStorage.setItem('poklatino_ref_pendiente', refParam.trim());
+    }
+  } catch(e){}
+
+  // 2. Validar registro nuevo con otro nombre, otro ID y dispositivo limpio, y pagar +25 LP al instante
+  let verificandoRef = false;
+  function procesarReferidoInstantaneo(){
+    if(verificandoRef) return;
+    const u = getUser(), database = getDatabase();
+    if(!u || !u.userKey || !database) return;
+
+    const refPendiente = localStorage.getItem('poklatino_ref_pendiente');
+    if(!refPendiente) return;
+
+    verificandoRef = true;
+
+    database.ref('jugadores').once('value').then(allSnap => {
+      const todos = allSnap.val() || {};
+      const miData = todos[u.userKey];
+      const padrinoKey = Object.keys(todos).find(k => k.toLowerCase() === refPendiente.toLowerCase());
+
+      if(!miData || miData.refProcesado || !padrinoKey || padrinoKey.toLowerCase() === u.userKey.toLowerCase()){
+        localStorage.removeItem('poklatino_ref_pendiente');
+        verificandoRef = false;
+        return;
+      }
+
+      const padrinoData = todos[padrinoKey];
+      const miIdJuego = String(miData.gameId || miData.idJuego || '').replace(/\D/g, '');
+      const idPadrino = String(padrinoData.gameId || padrinoData.idJuego || '').replace(/\D/g, '');
+
+      const mismoIdPadrino = (miIdJuego && idPadrino && miIdJuego === idPadrino);
+
+      let idRepetidoEnWeb = false;
+      if(miIdJuego && miIdJuego.length >= 6){
+        for(const k of Object.keys(todos)){
+          if(k !== u.userKey){
+            const otroId = String(todos[k].gameId || todos[k].idJuego || '').replace(/\D/g, '');
+            if(otroId === miIdJuego){ idRepetidoEnWeb = true; break; }
+          }
+        }
+      }
+
+      const dispositivoYaRegistro = localStorage.getItem('poklatino_dispositivo_registrado') === '1';
+
+      if(mismoIdPadrino || idRepetidoEnWeb || dispositivoYaRegistro){
+        database.ref('jugadores/' + u.userKey).update({
+          refProcesado: true,
+          bonoRefPagado: false,
+          notaRef: 'Bloqueado por ID o dispositivo duplicado'
+        });
+        localStorage.removeItem('poklatino_ref_pendiente');
+        verificandoRef = false;
+        return;
+      }
+
+      const nuevoLPPadrino = (parseInt(padrinoData.lp) || 0) + 25;
+      const totalReferidos = (parseInt(padrinoData.referidosActivos) || 0) + 1;
+
+      database.ref('jugadores/' + padrinoKey).update({
+        lp: nuevoLPPadrino,
+        referidosActivos: totalReferidos
+      }).then(() => {
+        database.ref('jugadores/' + u.userKey).update({
+          invitadoPor: padrinoKey,
+          refProcesado: true,
+          bonoRefPagado: true
+        });
+        localStorage.setItem('poklatino_dispositivo_registrado', '1');
+        localStorage.removeItem('poklatino_ref_pendiente');
+        verificandoRef = false;
+      }).catch(() => { verificandoRef = false; });
+    }).catch(() => { verificandoRef = false; });
+  }
+
+  setTimeout(() => {
+    const u = getUser();
+    if(u && u.userKey && !localStorage.getItem('poklatino_ref_pendiente')){
+      localStorage.setItem('poklatino_dispositivo_registrado', '1');
+    }
+  }, 3000);
+
+  // 3. Mostrar tarjeta llamativa en la pestaña Perfil
+  function inyectarCajaReferidos(){
+    const viewPerfil = document.getElementById('view-perfil');
+    const u = getUser();
+    if(!viewPerfil || !u || !u.userKey) return;
+
+    let box = document.getElementById('box-referidos-perfil');
+    const linkInvitacion = window.location.href.split('?')[0] + '?ref=' + encodeURIComponent(u.userKey);
+	
+    if(!box){
+      box = document.createElement('div');
+      box.id = 'box-referidos-perfil';
+      box.className = 'ref-card-vip';
+      box.innerHTML = '<div class="ref-top-row">'
+          + '<span class="ref-badge-gold">⚡ +25 LP POR AMIGO</span>'
+          + '<span id="contador-refs" class="ref-count-pill">👥 0 INVITADOS</span>'
+        + '</div>'
+        + '<div class="ref-heading">🚀 ¡INVITA A TUS AMIGOS Y SUBE EN EL RANKING!</div>'
+        + '<div class="ref-subtext">Comparte tu enlace exclusivo en grupos de WhatsApp o Discord. Cada jugador nuevo que se registre con su propio nombre e ID te dará <strong style="color:#4ade80;">+25 LP</strong> al instante.</div>'
+        + '<div class="ref-link-box">'
+          + '<input type="text" id="input-link-ref" class="ref-link-input" readonly value="' + linkInvitacion + '">'
+          + '<button type="button" id="btn-copiar-ref" class="btn-ref-action" onclick="copiarEnlaceReferido()">📋 COPIAR LINK</button>'
+        + '</div>';
+      viewPerfil.appendChild(box);
+
+      const database = getDatabase();
+      if(database){
+        database.ref('jugadores/' + u.userKey + '/referidosActivos').on('value', s => {
+          const el = document.getElementById('contador-refs');
+          if(el) el.textContent = '👥 ' + (parseInt(s.val()) || 0) + ' INVITADOS';
+        });
+      }
+    }
+  }
+
+  window.copiarEnlaceReferido = function(){
+    const inp = document.getElementById('input-link-ref');
+    const btn = document.getElementById('btn-copiar-ref');
+    if(!inp) return;
+    inp.select();
+    inp.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(inp.value).catch(()=>document.execCommand('copy'));
+    if(btn){
+      btn.textContent = '✅ ¡COPIADO!';
+      btn.style.background = 'linear-gradient(90deg, #22c55e, #16a34a)';
+      btn.style.color = '#fff';
+      setTimeout(()=>{
+        btn.textContent = '📋 COPIAR LINK';
+        btn.style.background = 'linear-gradient(90deg, #00e5ff, #0284c7)';
+        btn.style.color = '#090b10';
+      }, 2200);
+    }
+  };
+
+  setInterval(() => {
+    inyectarCajaReferidos();
+    procesarReferidoInstantaneo();
+  }, 1500);
+})();
+</script>
+<!-- === FIN: SISTEMA DE REFERIDOS INSTANTÁNEO (+25 LP) === -->
+
+
 <!-- === INICIO: BOTÓN COPIAR ID DEL JUEGO EN LLAVES DE TORNEO === -->
 <style>
   .btn-copiar-id-llave {
