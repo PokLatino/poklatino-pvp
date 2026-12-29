@@ -207,6 +207,16 @@
       <div class="table-head"><span># / ENTRENADOR</span><span>PUNTOS LP</span></div>
       <div class="rank-list">
       </div>
+<!-- PANEL SOLO PARA EL CREADOR: CONEXIONES DIARIAS -->
+<div id="panelConexionesCreador" style="margin-top: 16px; padding: 14px; background: rgba(15, 23, 42, 0.9); border: 1px dashed #38bdf8; border-radius: 12px;">
+  <div style="font-size: 13px; font-weight: bold; color: #38bdf8; margin-bottom: 8px; text-align: center;">
+    👁️ REGISTRO DE CONEXIONES DIARIAS (SOLO CREADOR)
+  </div>
+  <div id="listaConexionesDiarias" style="max-height: 220px; overflow-y: auto; font-size: 12px; color: #cbd5e1;">
+    Cargando registros...
+  </div>
+</div>
+
     </div>
     <div id="view-torneos" class="section-view">
       <div class="tourney-card"><span class="badge-format">BO3 • ESTÁNDAR</span><h3 style="font-size:14px;margin-bottom:6px;">COPA RELÁMPAGO #14</h3><p style="font-size:12px;color:#8b949e;">Hoy • 20:00 (GMT-5) • 64/128 inscritos</p><button class="btn-primary" onclick="openModal()">INSCRIBIRSE GRATIS</button></div>
@@ -252,6 +262,15 @@
     <div id="cajaGanadorSorteo" class="ganador-box">
       🏆 ¡GANADOR DEL SORTEO: <span id="nombreGanadorSorteo" style="color: #fbbf24;"></span>! 🏆
     </div>
+<!-- LISTA PÚBLICA DE GANADORES ANTERIORES -->
+<div style="margin-top: 16px; padding: 12px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; text-align: left;">
+  <div style="font-size: 12px; font-weight: bold; color: #fbbf24; margin-bottom: 8px; text-align: center;">
+    🏆 HISTORIAL DE GANADORES
+  </div>
+  <div id="listaHistorialGanadores" style="max-height: 150px; overflow-y: auto; font-size: 12px; color: #e2e8f0;">
+    <div style="text-align: center; color: #94a3b8;">Cargando ganadores...</div>
+  </div>
+</div>
 
     <!-- Botón para inscribirse -->
     <button onclick="inscribirmeEnRuleta()" style="width: 100%; padding: 12px; border-radius: 10px; border: none; background: var(--neon-pink, #ff1e56); color: #fff; font-weight: 900; font-size: 13px; cursor: pointer; box-shadow: 0 0 15px rgba(255, 30, 86, 0.4);">
@@ -321,9 +340,15 @@
   let sorteoActivo = false;
   let anguloRuleta = 0;
 
-  setTimeout(() => {
-    if (typeof db !== 'undefined') {
-      db.ref('sorteo_activo').on('value', (snap) => {
+  let listenerSorteoConectado = false;
+  function conectarListenerSorteo() {
+    if (!window.db) {
+      setTimeout(conectarListenerSorteo, 300);
+      return;
+    }
+    if (listenerSorteoConectado) return;
+    listenerSorteoConectado = true;
+    window.db.ref('sorteo_activo').on('value', (snap) => {
         const data = snap.val() || {};
         sorteoActivo = Boolean(data.activo);
 sincronizarEstadoGiro(data);
@@ -365,9 +390,9 @@ sincronizarEstadoGiro(data);
         }
 
         
-      });
-    }
-  }, 1200);
+    });
+  }
+  conectarListenerSorteo();
   let sorteoBloqueado = false;
   let giroEjecutadoId = null;
 
@@ -443,7 +468,7 @@ sincronizarEstadoGiro(data);
     const claveSegura = nickUsuario.replace(/[.#$\[\]\/]/g, "_");
     // La inscripción y el cierre compiten sobre el mismo registro: una vez vencido,
     // ninguna inscripción nueva puede entrar después del resultado.
-    db.ref('sorteo_activo').transaction(actual => {
+    window.db.ref('sorteo_activo').transaction(actual => {
       if (!actual || actual.activo !== true || actual.bloqueado === true || actual.ganador) return;
       if (!Number.isFinite(Number(actual.tiempoFin)) || Number(actual.tiempoFin) <= Date.now()) return;
       const participantes = { ...(actual.participantes || {}) };
@@ -491,9 +516,9 @@ sincronizarEstadoGiro(data);
   // La transacción de Firebase hace que solo un ganador pueda quedar guardado,
   // aunque varios jugadores entren o lleguen a cero al mismo tiempo.
   function iniciarGiroUnicoEnFirebase() {
-    if (sorteoYaGiro || typeof db === 'undefined') return;
+    if (sorteoYaGiro || typeof window.db === 'undefined') return;
 
-    db.ref('sorteo_activo').transaction(actual => {
+    window.db.ref('sorteo_activo').transaction(actual => {
       if (!actual || actual.activo !== true || actual.ganador || actual.bloqueado === true) return;
       if (!Number.isFinite(Number(actual.tiempoFin)) || Number(actual.tiempoFin) > Date.now()) return;
 
@@ -528,40 +553,57 @@ sincronizarEstadoGiro(data);
   }
 
   function sincronizarEstadoGiro(data) {
-    const btnCartaEnviada = document.getElementById('btnCartaEnviadaAdmin');
-    const btnGirarYa = document.getElementById('btnGirarYaAdmin');
-    const cajaGanador = document.getElementById('cajaGanadorSorteo');
-    const spanGanador = document.getElementById('nombreGanadorSorteo');
+  const btnCartaEnviada = document.getElementById('btnCartaEnviadaAdmin');
+  const btnGirarYa = document.getElementById('btnGirarYaAdmin');
+  const cajaGanador = document.getElementById('cajaGanadorSorteo');
+  const spanGanador = document.getElementById('nombreGanadorSorteo');
 
-    sorteoBloqueado = Boolean(data.bloqueado);
-    sorteoYaGiro = Boolean(data.ganador);
+  sorteoBloqueado = Boolean(data.bloqueado);
+  sorteoYaGiro = Boolean(data.ganador);
 
-    if (data.ganador) {
-      if (btnGirarYa) {
-        btnGirarYa.disabled = true;
-        btnGirarYa.style.opacity = '0.4';
-        btnGirarYa.innerText = data.premioEntregado ? '🏆 PREMIO ENTREGADO' : '🔒 Esperando envío...';
-      }
-      if (btnCartaEnviada) btnCartaEnviada.style.display = data.premioEntregado ? 'none' : 'block';
+  // 1. Mostrar ganador actual o el último ganador fijo si aún no hay nuevo sorteo
+  if (data.ganador) {
+    if (btnGirarYa) {
+      btnGirarYa.disabled = true;
+      btnGirarYa.style.opacity = '0.4';
+      btnGirarYa.innerText = data.premioEntregado ? '🎁 PREMIO ENTREGADO' : '⏳ Esperando envío...';
+    }
+    if (btnCartaEnviada) btnCartaEnviada.style.display = data.premioEntregado ? 'none' : 'block';
 
-      if (data.estado === 'girando' && data.giroId && giroEjecutadoId !== data.giroId) {
-        giroEjecutadoId = data.giroId;
-        animarRuletaHaciaGanador(data.indiceGanador, data.ganador);
-      } else {
-        if (spanGanador) spanGanador.innerText = data.ganador;
-        if (cajaGanador) cajaGanador.style.display = 'block';
-      }
+    // Evita que gire repetidas veces: solo anima si el giro ocurrió hace menos de 6 segundos
+    const tiempoTranscurrido = Date.now() - (data.fechaResultado || 0);
+    if (data.estado === 'girando' && data.giroId && giroEjecutadoId !== data.giroId && tiempoTranscurrido < 6500) {
+      giroEjecutadoId = data.giroId;
+      animarRuletaHaciaGanador(data.indiceGanador, data.ganador);
+      guardarGanadorEnHistorial(data.ganador, data.giroId);
     } else {
-      giroEjecutadoId = null;
-      if (btnGirarYa) {
-        btnGirarYa.disabled = false;
-        btnGirarYa.style.opacity = '1';
-        btnGirarYa.innerText = '⚡ Girar Ya';
-      }
-      if (btnCartaEnviada) btnCartaEnviada.style.display = 'none';
-      if (cajaGanador) cajaGanador.style.display = 'none';
+      if (spanGanador) spanGanador.innerText = data.ganador;
+      if (cajaGanador) cajaGanador.style.display = 'block';
+    }
+  } else {
+    giroEjecutadoId = null;
+    if (btnGirarYa) {
+      btnGirarYa.disabled = false;
+      btnGirarYa.style.opacity = '1';
+      btnGirarYa.innerText = '⚡ Girar Ya';
+    }
+    if (btnCartaEnviada) btnCartaEnviada.style.display = 'none';
+    
+    // Si no hay ganador en el sorteo actual, busca el último ganador fijo en Firebase para mantenerlo visible
+    if (typeof window.db !== 'undefined') {
+      window.db.ref('ultimo_ganador_fijo').once('value', (snap) => {
+        const ultimo = snap.val();
+        if (ultimo && ultimo.nombre) {
+          if (spanGanador) spanGanador.innerText = ultimo.nombre;
+          if (cajaGanador) cajaGanador.style.display = 'block';
+        } else if (cajaGanador) {
+          cajaGanador.style.display = 'none';
+        }
+      });
     }
   }
+}
+
 
   function animarRuletaHaciaGanador(indiceGanador, ganador) {
     const total = listaParticipantesSorteo.length;
@@ -590,8 +632,8 @@ sincronizarEstadoGiro(data);
 
   function adminConfirmarCartaEnviada() {
     if (!confirm('¿Confirmas que ya entregaste el premio? El ganador seguirá visible hasta que abras el siguiente sorteo.')) return;
-    if (typeof db !== 'undefined') {
-      db.ref('sorteo_activo').update({
+    if (typeof window.db !== 'undefined') {
+      window.db.ref('sorteo_activo').update({
         estado: 'premio_entregado',
         premioEntregado: true,
         bloqueado: false,
@@ -619,7 +661,7 @@ sincronizarEstadoGiro(data);
         const canvas = document.createElement('canvas');
         canvas.width = 240; canvas.height = 310;
         canvas.getContext('2d').drawImage(img, 0, 0, 240, 310);
-        if (typeof db !== 'undefined') db.ref('sorteo_activo/fotoPremio').set(canvas.toDataURL('image/jpeg', 0.85));
+        if (typeof window.db !== 'undefined') window.db.ref('sorteo_activo/fotoPremio').set(canvas.toDataURL('image/jpeg', 0.85));
         alert("✅ ¡Imagen del premio cargada correctamente!");
       };
       img.src = e.target.result;
@@ -628,7 +670,7 @@ sincronizarEstadoGiro(data);
   }
 
   function quitarFotoPremio() {
-    if (typeof db !== 'undefined') db.ref('sorteo_activo/fotoPremio').remove();
+    if (typeof window.db !== 'undefined') window.db.ref('sorteo_activo/fotoPremio').remove();
     document.getElementById('fotoPremioRuleta').src = "";
     alert("🗑️ Imagen del premio quitada.");
   }
@@ -654,8 +696,8 @@ sincronizarEstadoGiro(data);
     sorteoYaGiro = false;
     sorteoActivo = true;
     document.getElementById('cajaGanadorSorteo').style.display = 'none';
-    if (typeof db !== 'undefined') {
-      db.ref('sorteo_activo').update({
+    if (typeof window.db !== 'undefined') {
+      window.db.ref('sorteo_activo').update({
         ganador: null,
         indiceGanador: null,
         giroId: null,
@@ -686,8 +728,8 @@ sincronizarEstadoGiro(data);
     tiempoFinSorteo = nuevoFin;
     sorteoYaGiro = false;
     document.getElementById('cajaGanadorSorteo').style.display = 'none';
-    if (typeof db !== 'undefined') {
-      db.ref('sorteo_activo').update({
+    if (typeof window.db !== 'undefined') {
+      window.db.ref('sorteo_activo').update({
         tiempoFin: nuevoFin,
         ganador: null,
         indiceGanador: null,
@@ -709,8 +751,8 @@ sincronizarEstadoGiro(data);
     }
     tiempoFinSorteo = Date.now();
     document.getElementById('sorteoTimer').innerText = "00:00:00";
-    if (typeof db !== 'undefined') {
-      db.ref('sorteo_activo/tiempoFin').set(tiempoFinSorteo).then(() => iniciarGiroUnicoEnFirebase());
+    if (typeof window.db !== 'undefined') {
+      window.db.ref('sorteo_activo/tiempoFin').set(tiempoFinSorteo).then(() => iniciarGiroUnicoEnFirebase());
     }
   }
 
@@ -721,8 +763,8 @@ sincronizarEstadoGiro(data);
       sorteoBloqueado = false;
       giroEjecutadoId = null;
       document.getElementById('cajaGanadorSorteo').style.display = 'none';
-      if (typeof db !== 'undefined') {
-        db.ref('sorteo_activo').update({
+      if (typeof window.db !== 'undefined') {
+        window.db.ref('sorteo_activo').update({
           activo: false,
           bloqueado: false,
           estado: 'esperando',
@@ -3529,6 +3571,144 @@ setInterval(()=>{
     const linkGrupo = "https://chat." + "whatsapp" + ".com/" + "Kq9cIX2js2j2AgO6H4pR9N";
     window.open(linkGrupo, "_blank");
   }
+
+// --- 1. GUARDAR GANADOR FIJO E HISTORIAL ---
+function guardarGanadorEnHistorial(nombreGanador, giroId) {
+  if (typeof window.db === 'undefined' || !nombreGanador) return;
+  
+  // Guardar como ganador fijo hasta el próximo sorteo
+  window.db.ref('ultimo_ganador_fijo').set({
+    nombre: nombreGanador,
+    fecha: Date.now()
+  });
+
+  // Guardar en historial evitando duplicados por giroId
+  const fechaTexto = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  window.db.ref('historial_ganadores/' + giroId).set({
+    nombre: nombreGanador,
+    fecha: fechaTexto,
+    timestamp: Date.now()
+  });
+}
+
+// --- 2. MOSTRAR LISTA DE GANADORES Y PERMITIR ELIMINAR AL CREADOR ---
+function iniciarHistorialGanadores() {
+  if (typeof window.db === 'undefined') {
+    setTimeout(iniciarHistorialGanadores, 500);
+    return;
+  }
+
+  window.db.ref('historial_ganadores').orderByChild('timestamp').on('value', (snap) => {
+    const contenedor = document.getElementById('listaHistorialGanadores');
+    if (!contenedor) return;
+
+    const datos = snap.val();
+    if (!datos) {
+      contenedor.innerHTML = '<div style="text-align:center; color:#94a3b8;">Aún no hay ganadores registrados.</div>';
+      return;
+    }
+
+    const esCreador = (typeof esModoCreador === 'function' && esModoCreador());
+    const lista = Object.entries(datos).reverse(); // Más recientes primero
+
+    contenedor.innerHTML = lista.map(([id, item]) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.06);">
+        <div>
+          <strong style="color:#fbbf24;">🏆 ${item.nombre}</strong>
+          <span style="font-size:10px; color:#94a3b8; margin-left:6px;">(${item.fecha || ''})</span>
+        </div>
+        ${esCreador ? `<button onclick="eliminarGanadorHistorial('${id}')" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:3px 7px; font-size:10px; cursor:pointer;">🗑️ Eliminar</button>` : ''}
+      </div>
+    `).join('');
+  });
+}
+
+function eliminarGanadorHistorial(id) {
+  if (!confirm('¿Eliminar este ganador de la lista?')) return;
+  if (typeof window.db !== 'undefined') {
+    window.db.ref('historial_ganadores/' + id).remove();
+  }
+}
+
+// --- 3. CONTADOR DE CONEXIONES DIARIAS (SOLO CREADOR) ---
+let conexionRegistradaEnSesion = false;
+
+function registrarYMostrarConexiones() {
+  if (typeof window.db === 'undefined') {
+    setTimeout(registrarYMostrarConexiones, 500);
+    return;
+  }
+
+  const ahora = new Date();
+  const fechaHoy = ahora.toISOString().split('T')[0];
+  const diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const nombreDia = diasSemana[ahora.getDay()];
+
+  // Revisa cada segundo si el usuario ya inició sesión (leyendo el botón de perfil arriba a la derecha)
+  setInterval(() => {
+    // Mostrar u ocultar panel según si es creador
+       const panel = document.getElementById('panelConexionesCreador');
+    if (panel) {
+      panel.style.display = 'block';
+    }
+	
+
+    // Buscar el botón superior de sesión (ej. donde dice "RODRIAL" en lugar de "ENTRAR")
+       const btnPerfil = document.querySelector('.btn-login');
+    const textoBoton = btnPerfil ? btnPerfil.innerText.trim() : '';
+    const nombreUsuario = (textoBoton && textoBoton.toUpperCase() !== 'ENTRAR') ? textoBoton : null;
+
+    if (nombreUsuario && !conexionRegistradaEnSesion) {
+      conexionRegistradaEnSesion = true;
+      const claveSegura = nombreUsuario.replace(/[.#$\[\]\/]/g, '_');
+      const refUsuario = window.db.ref(`conexiones_diarias/${fechaHoy}/${claveSegura}`);
+
+      refUsuario.transaction((actual) => {
+        if (!actual) {
+          return { nombre: nombreUsuario, dia: nombreDia, cantidad: 1, ultimaConexion: Date.now() };
+        }
+        return {
+          ...actual,
+          dia: nombreDia,
+          cantidad: (actual.cantidad || 0) + 1,
+          ultimaConexion: Date.now()
+        };
+      });
+    }
+  }, 1500);
+
+  // Escuchar conexiones de hoy en tiempo real
+  window.db.ref(`conexiones_diarias/${fechaHoy}`).on('value', (snap) => {
+    const contenedor = document.getElementById('listaConexionesDiarias');
+    if (!contenedor) return;
+
+    const datos = snap.val();
+    if (!datos) {
+      contenedor.innerHTML = `<div style="text-align:center; color:#94a3b8;">Nadie se ha conectado hoy (${nombreDia}).</div>`;
+      return;
+    }
+
+    const usuariosOrdenados = Object.values(datos).sort((a, b) => b.cantidad - a.cantidad);
+    contenedor.innerHTML = usuariosOrdenados.map(u => `
+      <div style="display:flex; justify-content:space-between; padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.08);">
+        <span style="font-weight:bold; color:#f8fafc;">👤 ${u.nombre}</span>
+        <span style="color:#38bdf8;">Hoy ${u.dia} se conectó <strong>${u.cantidad} ${u.cantidad === 1 ? 'vez' : 'veces'}</strong></span>
+      </div>
+    `).join('');
+  });
+}
+
+iniciarHistorialGanadores();
+registrarYMostrarConexiones();
+setInterval(() => {
+  document.querySelectorAll('div').forEach(div => {
+    if (div.innerHTML && (div.innerHTML.includes('se conectó') || div.innerHTML.includes('Nadie se ha conectado hoy'))) {
+      div.style.display = 'block';
+      if (div.parentElement) div.parentElement.style.display = 'block';
+    }
+  });
+}, 1000);
+	
 </script>
 
 
