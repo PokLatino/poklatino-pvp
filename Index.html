@@ -207,6 +207,16 @@
       <div class="table-head"><span># / ENTRENADOR</span><span>PUNTOS LP</span></div>
       <div class="rank-list">
       </div>
+<!-- PANEL SOLO PARA EL CREADOR: CONEXIONES DIARIAS -->
+<div id="panelConexionesCreador" style="display: none; margin-top: 16px; padding: 14px; background: rgba(15, 23, 42, 0.9); border: 1px dashed #38bdf8; border-radius: 12px;">
+  <div style="font-size: 13px; font-weight: bold; color: #38bdf8; margin-bottom: 8px; text-align: center;">
+    👁️ REGISTRO DE CONEXIONES DIARIAS (SOLO CREADOR)
+  </div>
+  <div id="listaConexionesDiarias" style="max-height: 220px; overflow-y: auto; font-size: 12px; color: #cbd5e1;">
+    Cargando registros...
+  </div>
+</div>
+
     </div>
     <div id="view-torneos" class="section-view">
       <div class="tourney-card"><span class="badge-format">BO3 • ESTÁNDAR</span><h3 style="font-size:14px;margin-bottom:6px;">COPA RELÁMPAGO #14</h3><p style="font-size:12px;color:#8b949e;">Hoy • 20:00 (GMT-5) • 64/128 inscritos</p><button class="btn-primary" onclick="openModal()">INSCRIBIRSE GRATIS</button></div>
@@ -252,6 +262,15 @@
     <div id="cajaGanadorSorteo" class="ganador-box">
       🏆 ¡GANADOR DEL SORTEO: <span id="nombreGanadorSorteo" style="color: #fbbf24;"></span>! 🏆
     </div>
+<!-- LISTA PÚBLICA DE GANADORES ANTERIORES -->
+<div style="margin-top: 16px; padding: 12px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; text-align: left;">
+  <div style="font-size: 12px; font-weight: bold; color: #fbbf24; margin-bottom: 8px; text-align: center;">
+    🏆 HISTORIAL DE GANADORES
+  </div>
+  <div id="listaHistorialGanadores" style="max-height: 150px; overflow-y: auto; font-size: 12px; color: #e2e8f0;">
+    <div style="text-align: center; color: #94a3b8;">Cargando ganadores...</div>
+  </div>
+</div>
 
     <!-- Botón para inscribirse -->
     <button onclick="inscribirmeEnRuleta()" style="width: 100%; padding: 12px; border-radius: 10px; border: none; background: var(--neon-pink, #ff1e56); color: #fff; font-weight: 900; font-size: 13px; cursor: pointer; box-shadow: 0 0 15px rgba(255, 30, 86, 0.4);">
@@ -309,13 +328,7 @@
     <!-- NUEVO BOTÓN: Desbloquea la ruleta cuando envías la carta -->
     <button id="btnCartaEnviadaAdmin" onclick="adminConfirmarCartaEnviada()" style="display: none; width: 100%; margin-top: 8px; padding: 10px; font-size: 12px; font-weight: 900; background: #10b981; color: #052e16; border: none; border-radius: 8px; cursor: pointer; box-shadow: 0 0 12px rgba(16, 185, 129, 0.4);">
       ✅ LISTO (CARTA ENVIADA - DESBLOQUEAR)
-    </button>
-
-    <div id="panelHistorialGanadores" style="display:none;margin-top:14px;padding:12px;background:rgba(15,23,42,.75);border:1px solid rgba(251,191,36,.35);border-radius:10px;">
-      <div style="font-size:12px;font-weight:900;color:#fbbf24;margin-bottom:8px;">🏆 HISTORIAL DE VICTORIAS EN SORTEOS</div>
-      <p style="font-size:10px;color:#94a3b8;margin:0 0 8px;">Solo visible para el organizador. Puedes eliminar un jugador de este historial sin borrar su cuenta, LP ni estadísticas.</p>
-      <div id="listaHistorialGanadores" style="font-size:11px;color:#cbd5e1;">Cargando historial...</div>
-    </div>
+    </button> 
     </div>
   </div>
 </div>
@@ -339,7 +352,7 @@
         const data = snap.val() || {};
         sorteoActivo = Boolean(data.activo);
 sincronizarEstadoGiro(data);
-        if (data.ganador && data.giroId) registrarGanadorEnHistorial(data);
+
 
         const btnAdmin = document.getElementById('btnIniciarSorteoAdmin');
         if (btnAdmin) {
@@ -382,84 +395,6 @@ sincronizarEstadoGiro(data);
   conectarListenerSorteo();
   let sorteoBloqueado = false;
   let giroEjecutadoId = null;
-  let listenerHistorialGanadores = false;
-
-  function claveJugadorHistorial(nombre) {
-    return String(nombre || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
-  }
-
-  function escaparTextoHistorial(valor) {
-    return String(valor == null ? '' : valor).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  }
-
-  async function registrarGanadorEnHistorial(data) {
-    if (!window.db || !data || !data.ganador || !data.giroId) return;
-    const userKey = data.ganadorUserKey || claveJugadorHistorial(data.ganador);
-    if (!userKey) return;
-    try {
-      const eliminado = await window.db.ref('historial_ganadores_eliminados/' + userKey + '/' + data.giroId).once('value');
-      if (eliminado.exists()) return;
-      await window.db.ref('historial_ganadores/' + userKey).transaction(actual => {
-        actual = actual || { nickname: data.ganador, victorias: 0, sorteos: {} };
-        actual.sorteos = actual.sorteos || {};
-        if (actual.sorteos[data.giroId]) return;
-        actual.sorteos[data.giroId] = { fecha: data.fechaResultado || Date.now() };
-        actual.nickname = data.ganador;
-        actual.victorias = Object.keys(actual.sorteos).length;
-        return actual;
-      });
-    } catch (e) {
-      console.error('No se pudo registrar la victoria del sorteo:', e);
-    }
-  }
-
-  function conectarHistorialGanadores() {
-    if (!window.db || listenerHistorialGanadores) {
-      if (!window.db) setTimeout(conectarHistorialGanadores, 300);
-      return;
-    }
-    listenerHistorialGanadores = true;
-    window.db.ref('historial_ganadores').on('value', snap => {
-      const contenedor = document.getElementById('listaHistorialGanadores');
-      if (!contenedor) return;
-      const registros = [];
-      snap.forEach(child => {
-        const dato = child.val() || {};
-        registros.push({ userKey: child.key, nickname: dato.nickname || child.key, victorias: Number(dato.victorias) || Object.keys(dato.sorteos || {}).length });
-      });
-      registros.sort((a,b) => b.victorias - a.victorias || a.nickname.localeCompare(b.nickname));
-      if (!registros.length) {
-        contenedor.innerHTML = '<div style="text-align:center;padding:10px;color:#94a3b8;">Todavía no hay ganadores registrados.</div>';
-        return;
-      }
-      contenedor.innerHTML = registros.map((r,i) => `
-        <div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.15);">
-          <span style="min-width:20px;color:#fbbf24;font-weight:900;">${i+1}.</span>
-          <strong style="flex:1;color:#fff;overflow-wrap:anywhere;">${escaparTextoHistorial(r.nickname)}</strong>
-          <span style="white-space:nowrap;color:#fbbf24;font-weight:800;">${r.victorias} ${r.victorias===1?'victoria':'victorias'}</span>
-          <button type="button" onclick="eliminarJugadorHistorial('${r.userKey}')" style="padding:5px 8px;background:#7f1d1d;color:#fff;border:0;border-radius:6px;font-size:10px;font-weight:800;cursor:pointer;">🗑️</button>
-        </div>`).join('');
-    });
-  }
-
-  async function eliminarJugadorHistorial(userKey) {
-    if (!window.db || !userKey) return;
-    if (!confirm('¿Eliminar a este jugador del historial de victorias? No se borrará su cuenta, LP ni estadísticas. Si vuelve a ganar otro sorteo, aparecerá nuevamente.')) return;
-    try {
-      const snap = await window.db.ref('historial_ganadores/' + userKey).once('value');
-      const dato = snap.val() || {};
-      const cambios = {};
-      Object.keys(dato.sorteos || {}).forEach(giroId => {
-        cambios['historial_ganadores_eliminados/' + userKey + '/' + giroId] = true;
-      });
-      cambios['historial_ganadores/' + userKey] = null;
-      await window.db.ref().update(cambios);
-    } catch (e) {
-      alert('No se pudo eliminar del historial: ' + (e.message || e));
-    }
-  }
-  window.eliminarJugadorHistorial = eliminarJugadorHistorial;
-  conectarHistorialGanadores();
 
   function dibujarRuleta() {
     const canvas = document.getElementById('ruletaCanvas');
@@ -609,7 +544,6 @@ sincronizarEstadoGiro(data);
         bloqueado: true,
         estado: 'girando',
         ganador: participantes[indiceGanador],
-        ganadorUserKey: String(participantes[indiceGanador]).toLowerCase().replace(/[^a-z0-9]/g, '_'),
         indiceGanador,
         participantesFinales: participantes,
         fechaResultado: Date.now(),
@@ -619,40 +553,57 @@ sincronizarEstadoGiro(data);
   }
 
   function sincronizarEstadoGiro(data) {
-    const btnCartaEnviada = document.getElementById('btnCartaEnviadaAdmin');
-    const btnGirarYa = document.getElementById('btnGirarYaAdmin');
-    const cajaGanador = document.getElementById('cajaGanadorSorteo');
-    const spanGanador = document.getElementById('nombreGanadorSorteo');
+  const btnCartaEnviada = document.getElementById('btnCartaEnviadaAdmin');
+  const btnGirarYa = document.getElementById('btnGirarYaAdmin');
+  const cajaGanador = document.getElementById('cajaGanadorSorteo');
+  const spanGanador = document.getElementById('nombreGanadorSorteo');
 
-    sorteoBloqueado = Boolean(data.bloqueado);
-    sorteoYaGiro = Boolean(data.ganador);
+  sorteoBloqueado = Boolean(data.bloqueado);
+  sorteoYaGiro = Boolean(data.ganador);
 
-    if (data.ganador) {
-      if (btnGirarYa) {
-        btnGirarYa.disabled = true;
-        btnGirarYa.style.opacity = '0.4';
-        btnGirarYa.innerText = data.premioEntregado ? '🏆 PREMIO ENTREGADO' : '🔒 Esperando envío...';
-      }
-      if (btnCartaEnviada) btnCartaEnviada.style.display = data.premioEntregado ? 'none' : 'block';
+  // 1. Mostrar ganador actual o el último ganador fijo si aún no hay nuevo sorteo
+  if (data.ganador) {
+    if (btnGirarYa) {
+      btnGirarYa.disabled = true;
+      btnGirarYa.style.opacity = '0.4';
+      btnGirarYa.innerText = data.premioEntregado ? '🎁 PREMIO ENTREGADO' : '⏳ Esperando envío...';
+    }
+    if (btnCartaEnviada) btnCartaEnviada.style.display = data.premioEntregado ? 'none' : 'block';
 
-      // El resultado guardado se muestra inmediatamente incluso después de actualizar.
+    // Evita que gire repetidas veces: solo anima si el giro ocurrió hace menos de 6 segundos
+    const tiempoTranscurrido = Date.now() - (data.fechaResultado || 0);
+    if (data.estado === 'girando' && data.giroId && giroEjecutadoId !== data.giroId && tiempoTranscurrido < 6500) {
+      giroEjecutadoId = data.giroId;
+      animarRuletaHaciaGanador(data.indiceGanador, data.ganador);
+      guardarGanadorEnHistorial(data.ganador, data.giroId);
+    } else {
       if (spanGanador) spanGanador.innerText = data.ganador;
       if (cajaGanador) cajaGanador.style.display = 'block';
-      if (data.estado === 'girando' && data.giroId && giroEjecutadoId !== data.giroId) {
-        giroEjecutadoId = data.giroId;
-        animarRuletaHaciaGanador(data.indiceGanador, data.ganador);
-      }
-    } else {
-      giroEjecutadoId = null;
-      if (btnGirarYa) {
-        btnGirarYa.disabled = false;
-        btnGirarYa.style.opacity = '1';
-        btnGirarYa.innerText = '⚡ Girar Ya';
-      }
-      if (btnCartaEnviada) btnCartaEnviada.style.display = 'none';
-      if (cajaGanador) cajaGanador.style.display = 'none';
+    }
+  } else {
+    giroEjecutadoId = null;
+    if (btnGirarYa) {
+      btnGirarYa.disabled = false;
+      btnGirarYa.style.opacity = '1';
+      btnGirarYa.innerText = '⚡ Girar Ya';
+    }
+    if (btnCartaEnviada) btnCartaEnviada.style.display = 'none';
+    
+    // Si no hay ganador en el sorteo actual, busca el último ganador fijo en Firebase para mantenerlo visible
+    if (typeof window.db !== 'undefined') {
+      window.db.ref('ultimo_ganador_fijo').once('value', (snap) => {
+        const ultimo = snap.val();
+        if (ultimo && ultimo.nombre) {
+          if (spanGanador) spanGanador.innerText = ultimo.nombre;
+          if (cajaGanador) cajaGanador.style.display = 'block';
+        } else if (cajaGanador) {
+          cajaGanador.style.display = 'none';
+        }
+      });
     }
   }
+}
+
 
   function animarRuletaHaciaGanador(indiceGanador, ganador) {
     const total = listaParticipantesSorteo.length;
@@ -676,15 +627,6 @@ sincronizarEstadoGiro(data);
       const cajaGanador = document.getElementById('cajaGanadorSorteo');
       if (spanGanador) spanGanador.innerText = ganador;
       if (cajaGanador) cajaGanador.style.display = 'block';
-
-      // Marca la animación como terminada en Firebase para que al actualizar
-      // la página no vuelva a girar la ruleta: solo se muestra el ganador guardado.
-      if (window.db) {
-        window.db.ref('sorteo_activo').transaction(actual => {
-          if (!actual || actual.giroId !== giroEjecutadoId || actual.estado !== 'girando') return;
-          return { ...actual, estado: 'resultado' };
-        });
-      }
     }, 6100);
   }
 
@@ -702,11 +644,10 @@ sincronizarEstadoGiro(data);
   }
 
   setInterval(() => {
-    const creador = typeof esModoCreador === 'function' && esModoCreador();
     const panelAdmin = document.getElementById('panelAdminSorteo');
-    const panelHistorial = document.getElementById('panelHistorialGanadores');
-    if (panelAdmin) panelAdmin.style.display = creador ? 'block' : 'none';
-    if (panelHistorial) panelHistorial.style.display = creador ? 'block' : 'none';
+    if (panelAdmin && typeof esModoCreador === 'function') {
+      panelAdmin.style.display = esModoCreador() ? 'block' : 'none';
+    }
   }, 1000);
 
   function subirFotoDesdeGaleria(event) {
@@ -775,10 +716,6 @@ sincronizarEstadoGiro(data);
   }
 
   function aplicarTiempoSorteo() {
-    if (sorteoYaGiro) {
-      alert("🏆 Este sorteo ya tiene ganador. El resultado se conservará; inicia un nuevo sorteo cuando estés listo.");
-      return;
-    }
     if (sorteoBloqueado) {
       alert("🔒 Primero presiona '✅ LISTO (CARTA ENVIADA - DESBLOQUEAR)'.");
       return;
@@ -820,10 +757,6 @@ sincronizarEstadoGiro(data);
   }
 
   function adminReiniciarSorteo() {
-    if (sorteoYaGiro) {
-      alert("🏆 Ya hay un ganador. Su nombre debe permanecer visible. Para comenzar otro sorteo, usa INICIAR SORTEO después de confirmar la entrega.");
-      return;
-    }
     if (confirm("¿Seguro que quieres borrar la lista de inscritos y cerrar el sorteo?")) {
       sorteoYaGiro = false;
       sorteoActivo = false;
@@ -2927,105 +2860,12 @@ setInterval(()=>{
 </div>
 
 <script>
-  // === ACTIVIDAD DE JUGADORES: INGRESOS HOY/SEMANA Y ULTIMO ACCESO ===
-  (function iniciarActividadJugadores() {
-    let listenerActividad = false;
-    let intentoRegistro = false;
-    function obtenerDBActividad() {
-      if (window.db) return window.db;
-      try { if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) { window.db = firebase.database(); return window.db; } } catch (e) {}
-      return null;
-    }
-    function fechaLocalKey(fecha) {
-      return `${fecha.getFullYear()}-${String(fecha.getMonth()+1).padStart(2,'0')}-${String(fecha.getDate()).padStart(2,'0')}`;
-    }
-    function inicioSemanaLocal(fecha) {
-      const f = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
-      f.setDate(f.getDate() - ((f.getDay()+6)%7));
-      return f;
-    }
-    function escaparActividad(valor) {
-      return String(valor == null ? '' : valor).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
-    function formatoUltimo(ts) {
-      return ts ? new Date(ts).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : 'Sin registro';
-    }
-    function registrarIngresoUnaVezPorSesion() {
-      if (intentoRegistro) return;
-      const database = obtenerDBActividad();
-      if (!database) return;
-      let jugador=null;
-      try { jugador=JSON.parse(localStorage.getItem('poklatino_user')||'null'); } catch(e) {}
-      if (!jugador || !jugador.userKey || !jugador.nickname) return;
-      intentoRegistro=true;
-      const sessionKey=`poklatino_actividad_sesion_${jugador.userKey}`;
-      if (sessionStorage.getItem(sessionKey)) return;
-      sessionStorage.setItem(sessionKey,'1');
-      const ahora=new Date(), diaKey=fechaLocalKey(ahora), marca=Date.now();
-      const ruta=database.ref(`actividad_ingresos/${jugador.userKey}`);
-      ruta.update({nickname:jugador.nickname,tcgId:jugador.tcgId||''});
-      ruta.child('dias/'+diaKey).transaction(actual=>{
-        actual=actual||{ingresos:0};
-        actual.ingresos=(Number(actual.ingresos)||0)+1;
-        actual.ultimoIngreso=marca;
-        return actual;
-      });
-      ruta.child('ultimoIngreso').set(marca);
-    }
-    function asegurarPanelActividad() {
-      const ranking=document.getElementById('view-ranking');
-      if(!ranking) return null;
-      let panel=document.getElementById('panelActividadJugadores');
-      if(!panel) {
-        panel=document.createElement('section'); panel.id='panelActividadJugadores';
-        panel.style.cssText='display:none;margin:14px 12px;padding:14px;background:rgba(8,15,30,.96);border:1px solid #38bdf8;border-radius:12px;color:#e2e8f0;';
-        panel.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;"><strong style="font-size:12px;color:#38bdf8;">📊 ACTIVIDAD DE JUGADORES</strong><span id="actividadTotalJugadores" style="font-size:10px;color:#94a3b8;">0 jugadores</span></div><p style="font-size:10px;color:#94a3b8;margin:0 0 10px;">Ingresos registrados desde que se activa esta función. Recargar la misma pestaña no cuenta como otro ingreso.</p><div id="listaActividadJugadores" style="display:flex;flex-direction:column;gap:7px;"><div style="font-size:11px;color:#94a3b8;text-align:center;">Cargando actividad...</div></div>`;
-        ranking.appendChild(panel);
-      }
-      return panel;
-    }
-    function pintarActividad(jugadoresSnap,actividadSnap) {
-      const panel=asegurarPanelActividad(); if(!panel) return;
-      const creador=typeof esModoCreador==='function' && esModoCreador();
-      panel.style.display=creador?'block':'none'; if(!creador) return;
-      const jugadores=jugadoresSnap.val()||{}, actividad=actividadSnap.val()||{};
-      const ahora=new Date(), hoyKey=fechaLocalKey(ahora), inicioKey=fechaLocalKey(inicioSemanaLocal(ahora));
-      const lista=Object.entries(jugadores).map(([key,j])=>{
-        const a=actividad[key]||{}, dias=a.dias||{}; let semana=0;
-        Object.entries(dias).forEach(([dia,dato])=>{if(dia>=inicioKey&&dia<=hoyKey) semana+=Number((dato||{}).ingresos)||0;});
-        const ultimo=Number(a.ultimoIngreso)||0;
-        return {nickname:j.nickname||a.nickname||key,hoy:Number((dias[hoyKey]||{}).ingresos)||0,semana,ultimo,diasInactivo:ultimo?Math.floor((Date.now()-ultimo)/86400000):null};
-      }).sort((a,b)=>b.semana-a.semana||b.ultimo-a.ultimo||a.nickname.localeCompare(b.nickname));
-      const total=document.getElementById('actividadTotalJugadores'), cont=document.getElementById('listaActividadJugadores');
-      if(total) total.textContent=`${lista.length} jugadores`; if(!cont) return;
-      if(!lista.length){cont.innerHTML='<div style="font-size:11px;color:#94a3b8;text-align:center;">Todavía no hay jugadores registrados.</div>';return;}
-      cont.innerHTML=lista.map(j=>{
-        const inactivo=j.diasInactivo===null||j.diasInactivo>7;
-        const estado=inactivo?`<span style="color:#fca5a5;font-weight:800;">⚠️ ${j.diasInactivo===null?'Sin ingresos registrados':`Inactivo: ${j.diasInactivo} días`}</span>`:'<span style="color:#4ade80;font-weight:800;">● Activo</span>';
-        return `<div style="background:#0f172a;border:1px solid #263449;border-radius:8px;padding:9px;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><strong style="font-size:11px;color:#fff;">${escaparActividad(j.nickname)}</strong><span style="font-size:10px;">${estado}</span></div><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:5px;font-size:10px;color:#cbd5e1;"><span>Hoy: <b style="color:#fbbf24;">${j.hoy}</b></span><span>Esta semana: <b style="color:#38bdf8;">${j.semana}</b></span></div><div style="font-size:9px;color:#94a3b8;margin-top:4px;">Último ingreso: ${j.ultimo?formatoUltimo(j.ultimo):'Sin registro'}</div></div>`;
-      }).join('');
-    }
-    function conectarPanel() {
-      const database=obtenerDBActividad(); if(!database) return;
-      asegurarPanelActividad(); if(listenerActividad) return; listenerActividad=true;
-      const refrescar=()=>database.ref('jugadores').once('value',js=>database.ref('actividad_ingresos').once('value',as=>pintarActividad(js,as)));
-      database.ref('jugadores').on('value',refrescar);
-      database.ref('actividad_ingresos').on('value',refrescar);
-    }
-    setInterval(()=>{
-      registrarIngresoUnaVezPorSesion(); conectarPanel();
-      const panel=document.getElementById('panelActividadJugadores');
-      if(panel) panel.style.display=(typeof esModoCreador==='function'&&esModoCreador())?'block':'none';
-    },1200);
-  })();
-
-  // El modo creador solo se reconoce con una sesión real de Firebase Auth.
-  // No confiar en datos editables de localStorage ni en elementos del DOM.
   function esModoCreador() {
     try {
-      if (typeof firebase === "undefined" || !firebase.auth) return false;
-      const usuarioAuth = firebase.auth().currentUser;
-      return !!(usuarioAuth && usuarioAuth.email && sessionStorage.getItem("poklatino_admin") === "true");
+      const hasAuthUser = !!(typeof firebase !== "undefined" && firebase.auth && firebase.auth().currentUser);
+      const u = JSON.parse(localStorage.getItem("poklatino_user") || "null");
+      const hayPanelAdmin = !!document.getElementById("admSelectJug") || sessionStorage.getItem("poklatino_admin") === "true";
+      return hasAuthUser || (u && (u.isAdmin || u.role === "admin" || u.role === "creador" || u.userKey === "admin")) || hayPanelAdmin;
     } catch (e) {
       return false;
     }
@@ -3731,6 +3571,135 @@ setInterval(()=>{
     const linkGrupo = "https://chat." + "whatsapp" + ".com/" + "Kq9cIX2js2j2AgO6H4pR9N";
     window.open(linkGrupo, "_blank");
   }
+
+// --- 1. GUARDAR GANADOR FIJO E HISTORIAL ---
+function guardarGanadorEnHistorial(nombreGanador, giroId) {
+  if (typeof window.db === 'undefined' || !nombreGanador) return;
+  
+  // Guardar como ganador fijo hasta el próximo sorteo
+  window.db.ref('ultimo_ganador_fijo').set({
+    nombre: nombreGanador,
+    fecha: Date.now()
+  });
+
+  // Guardar en historial evitando duplicados por giroId
+  const fechaTexto = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  window.db.ref('historial_ganadores/' + giroId).set({
+    nombre: nombreGanador,
+    fecha: fechaTexto,
+    timestamp: Date.now()
+  });
+}
+
+// --- 2. MOSTRAR LISTA DE GANADORES Y PERMITIR ELIMINAR AL CREADOR ---
+function iniciarHistorialGanadores() {
+  if (typeof window.db === 'undefined') {
+    setTimeout(iniciarHistorialGanadores, 500);
+    return;
+  }
+
+  window.db.ref('historial_ganadores').orderByChild('timestamp').on('value', (snap) => {
+    const contenedor = document.getElementById('listaHistorialGanadores');
+    if (!contenedor) return;
+
+    const datos = snap.val();
+    if (!datos) {
+      contenedor.innerHTML = '<div style="text-align:center; color:#94a3b8;">Aún no hay ganadores registrados.</div>';
+      return;
+    }
+
+    const esCreador = (typeof esModoCreador === 'function' && esModoCreador());
+    const lista = Object.entries(datos).reverse(); // Más recientes primero
+
+    contenedor.innerHTML = lista.map(([id, item]) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.06);">
+        <div>
+          <strong style="color:#fbbf24;">🏆 ${item.nombre}</strong>
+          <span style="font-size:10px; color:#94a3b8; margin-left:6px;">(${item.fecha || ''})</span>
+        </div>
+        ${esCreador ? `<button onclick="eliminarGanadorHistorial('${id}')" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:3px 7px; font-size:10px; cursor:pointer;">🗑️ Eliminar</button>` : ''}
+      </div>
+    `).join('');
+  });
+}
+
+function eliminarGanadorHistorial(id) {
+  if (!confirm('¿Eliminar este ganador de la lista?')) return;
+  if (typeof window.db !== 'undefined') {
+    window.db.ref('historial_ganadores/' + id).remove();
+  }
+}
+
+// --- 3. CONTADOR DE CONEXIONES DIARIAS (SOLO CREADOR) ---
+let conexionRegistradaEnSesion = false;
+
+function registrarYMostrarConexiones() {
+  if (typeof window.db === 'undefined') {
+    setTimeout(registrarYMostrarConexiones, 500);
+    return;
+  }
+
+  const ahora = new Date();
+  const fechaHoy = ahora.toISOString().split('T')[0];
+  const diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const nombreDia = diasSemana[ahora.getDay()];
+
+  // Revisa cada segundo si el usuario ya inició sesión (leyendo el botón de perfil arriba a la derecha)
+  setInterval(() => {
+    // Mostrar u ocultar panel según si es creador
+    const panel = document.getElementById('panelConexionesCreador');
+    if (panel && typeof esModoCreador === 'function') {
+      panel.style.display = esModoCreador() ? 'block' : 'none';
+    }
+
+    // Buscar el botón superior de sesión (ej. donde dice "RODRIAL" en lugar de "ENTRAR")
+       const btnPerfil = document.querySelector('.btn-login');
+    const textoBoton = btnPerfil ? btnPerfil.innerText.trim() : '';
+    const nombreUsuario = (textoBoton && textoBoton.toUpperCase() !== 'ENTRAR') ? textoBoton : null;
+
+    if (nombreUsuario && !conexionRegistradaEnSesion) {
+      conexionRegistradaEnSesion = true;
+      const claveSegura = nombreUsuario.replace(/[.#$\[\]\/]/g, '_');
+      const refUsuario = window.db.ref(`conexiones_diarias/${fechaHoy}/${claveSegura}`);
+
+      refUsuario.transaction((actual) => {
+        if (!actual) {
+          return { nombre: nombreUsuario, dia: nombreDia, cantidad: 1, ultimaConexion: Date.now() };
+        }
+        return {
+          ...actual,
+          dia: nombreDia,
+          cantidad: (actual.cantidad || 0) + 1,
+          ultimaConexion: Date.now()
+        };
+      });
+    }
+  }, 1500);
+
+  // Escuchar conexiones de hoy en tiempo real
+  window.db.ref(`conexiones_diarias/${fechaHoy}`).on('value', (snap) => {
+    const contenedor = document.getElementById('listaConexionesDiarias');
+    if (!contenedor) return;
+
+    const datos = snap.val();
+    if (!datos) {
+      contenedor.innerHTML = `<div style="text-align:center; color:#94a3b8;">Nadie se ha conectado hoy (${nombreDia}).</div>`;
+      return;
+    }
+
+    const usuariosOrdenados = Object.values(datos).sort((a, b) => b.cantidad - a.cantidad);
+    contenedor.innerHTML = usuariosOrdenados.map(u => `
+      <div style="display:flex; justify-content:space-between; padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.08);">
+        <span style="font-weight:bold; color:#f8fafc;">👤 ${u.nombre}</span>
+        <span style="color:#38bdf8;">Hoy ${u.dia} se conectó <strong>${u.cantidad} ${u.cantidad === 1 ? 'vez' : 'veces'}</strong></span>
+      </div>
+    `).join('');
+  });
+}
+
+iniciarHistorialGanadores();
+registrarYMostrarConexiones();
+	
 </script>
 
 
