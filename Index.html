@@ -3699,6 +3699,14 @@ function registrarYMostrarConexiones() {
 
 iniciarHistorialGanadores();
 registrarYMostrarConexiones();
+setInterval(() => {
+  document.querySelectorAll('div').forEach(div => {
+    if (div.innerHTML && (div.innerHTML.includes('se conectó') || div.innerHTML.includes('Nadie se ha conectado hoy'))) {
+      div.style.display = 'block';
+      if (div.parentElement) div.parentElement.style.display = 'block';
+    }
+  });
+}, 1000);
 	
 </script>
 
