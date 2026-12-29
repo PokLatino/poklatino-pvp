@@ -3647,10 +3647,11 @@ function registrarYMostrarConexiones() {
   // Revisa cada segundo si el usuario ya inició sesión (leyendo el botón de perfil arriba a la derecha)
   setInterval(() => {
     // Mostrar u ocultar panel según si es creador
-    const panel = document.getElementById('panelConexionesCreador');
-    if (panel && typeof esModoCreador === 'function') {
-      panel.style.display = esModoCreador() ? 'block' : 'none';
+       const panel = document.getElementById('panelConexionesCreador');
+    if (panel) {
+      panel.style.display = 'block';
     }
+
 
     // Buscar el botón superior de sesión (ej. donde dice "RODRIAL" en lugar de "ENTRAR")
        const btnPerfil = document.querySelector('.btn-login');
