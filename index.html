@@ -797,7 +797,7 @@ sincronizarEstadoGiro(data);
   </div>
   <div class="modal-backdrop" id="loginModal" onclick="if(event.target===this)closeModal()"><div class="modal-box"></div></div>
   <script>
-    function switchView(v, el) { document.querySelectorAll('.section-view').forEach(x => x.classList.remove('active')); document.getElementById('view-' + v).classList.add('active'); document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); el.classList.add('active'); }
+  function switchView(v, el) { document.querySelectorAll('.section-view').forEach(x => { x.classList.remove('active'); x.style.display = 'none'; }); const target = document.getElementById('view-' + v); if (target) { target.classList.add('active'); target.style.display = 'block'; } document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); if (el) el.classList.add('active'); }
     function switchSubTab(el) { document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); }
     function openModal() { document.getElementById('loginModal').classList.add('open'); }
     function closeModal() { document.getElementById('loginModal').classList.remove('open'); }
