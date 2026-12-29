@@ -3019,12 +3019,13 @@ setInterval(()=>{
     },1200);
   })();
 
+  // El modo creador solo se reconoce con una sesión real de Firebase Auth.
+  // No confiar en datos editables de localStorage ni en elementos del DOM.
   function esModoCreador() {
     try {
-      const hasAuthUser = !!(typeof firebase !== "undefined" && firebase.auth && firebase.auth().currentUser);
-      const u = JSON.parse(localStorage.getItem("poklatino_user") || "null");
-      const hayPanelAdmin = !!document.getElementById("admSelectJug") || sessionStorage.getItem("poklatino_admin") === "true";
-      return hasAuthUser || (u && (u.isAdmin || u.role === "admin" || u.role === "creador" || u.userKey === "admin")) || hayPanelAdmin;
+      if (typeof firebase === "undefined" || !firebase.auth) return false;
+      const usuarioAuth = firebase.auth().currentUser;
+      return !!(usuarioAuth && usuarioAuth.email && sessionStorage.getItem("poklatino_admin") === "true");
     } catch (e) {
       return false;
     }
