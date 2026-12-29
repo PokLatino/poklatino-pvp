@@ -3941,6 +3941,499 @@ function aplicarPulidoVisualRanking() {
 }
 
 setInterval(aplicarPulidoVisualRanking, 800);
+// --- SISTEMA DE LIKES DIARIOS POR JUGADOR EN EL MODAL DE PERFIL ---
+function iniciarSistemaLikesJugadores() {
+  if (typeof window.db === 'undefined') {
+    setTimeout(iniciarSistemaLikesJugadores, 500);
+    return;
+  }
+
+  let likesCache = {};
+
+  // Escuchar todos los likes en Firebase en tiempo real
+  window.db.ref('likes_jugadores').on('value', (snap) => {
+    likesCache = snap.val() || {};
+  });
+
+  // Vigilar cada 500ms si se abre la ventana emergente de un jugador (como la de Rodrial)
+  setInterval(() => {
+    // Busca el cuadro emergente que contiene "SOBRE EL JUGADOR"
+    const modales = Array.from(document.querySelectorAll('div')).filter(div =>
+      div.innerText &&
+      div.innerText.includes('SOBRE EL JUGADOR') &&
+      div.innerText.includes('ID:') &&
+      div.offsetParent !== null &&
+      div.children.length >= 3 &&
+      div.offsetWidth < 500
+    );
+
+    const modal = modales[modales.length - 1];
+    if (!modal) return;
+
+    // Extraer el ID del jugador abierto en el modal
+    const matchId = modal.innerText.match(/ID:\s*(\d+)/);
+    if (!matchId) return;
+    const jugadorId = matchId[1];
+
+        // Exigir que el usuario tenga sesión iniciada para poder dar like
+    const btnSesion = document.querySelector('.btn-login');
+    const textoBoton = btnSesion ? btnSesion.innerText.trim() : '';
+    const estaLogueado = (textoBoton && textoBoton !== 'Iniciar Sesión' && textoBoton !== 'Entrar' && textoBoton !== 'Login');
+    const miClave = estaLogueado ? textoBoton.toLowerCase().replace(/[.#$\[\]\/]/g, '_') : null;
+    const hoy = new Date().toISOString().split('T')[0]; // Ej: "2026-12-29"
+    const datosJugador = likesCache[jugadorId] || {};
+    const totalLikes = datosJugador.total || 0;
+    const yaDioLikeHoy = datosJugador.historial && datosJugador.historial[`${miClave}_${hoy}`];
+
+    // Crear o actualizar el botón de Like dentro del modal
+    let contenedorLike = modal.querySelector('#boxLikeJugadorModal');
+    if (!contenedorLike) {
+      contenedorLike = document.createElement('div');
+      contenedorLike.id = 'boxLikeJugadorModal';
+      contenedorLike.style.cssText = 'margin-top: 12px; text-align: center;';
+      modal.appendChild(contenedorLike);
+    }
+
+    // Evitar reescribir si no cambió el estado
+    const firmaEstado = `${jugadorId}_${totalLikes}_${!!yaDioLikeHoy}_${!!miClave}`;
+    if (contenedorLike.dataset.firma === firmaEstado) return;
+    contenedorLike.dataset.firma = firmaEstado;
+
+        contenedorLike.innerHTML = `
+      <button onclick="${miClave ? `darLikeAJugador('${jugadorId}', '${miClave}', '${hoy}')` : `alert('Debes iniciar sesión con tu cuenta para dar likes.')`}"
+        ${(!miClave || yaDioLikeHoy) ? 'disabled' : ''}
+        style="width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid ${!miClave ? '#64748b' : (yaDioLikeHoy ? '#22c55e' : '#f43f5e')}; background: ${!miClave ? 'rgba(100, 116, 139, 0.2)' : (yaDioLikeHoy ? 'rgba(34, 197, 94, 0.15)' : 'rgba(244, 63, 94, 0.2)')}; color: #fff; font-weight: 800; font-size: 13px; cursor: ${(!miClave || yaDioLikeHoy) ? 'default' : 'pointer'}; display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <span>${!miClave ? '🔒 INICIA SESIÓN PARA DAR LIKE' : (yaDioLikeHoy ? '💖 LIKE ENVIADO HOY' : '❤️ DAR LIKE AL JUGADOR')}</span>
+        <span style="background: rgba(0,0,0,0.4); padding: 2px 8px; border-radius: 99px; font-size: 12px;">${totalLikes}</span>
+      </button>
+    `;
+  }, 500);
+}
+
+function darLikeAJugador(jugadorId, miClave, hoy) {
+  if (typeof window.db === 'undefined') return;
+
+  // Evitar que se dé like a sí mismo si está viendo su propio perfil
+  const btnSesion = document.querySelector('.btn-login');
+  const miNombre = btnSesion ? btnSesion.innerText.trim().toLowerCase() : '';
+  const modalTexto = document.body.innerText.toLowerCase();
+  if (miNombre && modalTexto.includes(`id: ${jugadorId}`) && modalTexto.includes(miNombre)) {
+    // Verifica dentro del modal si es su propio nombre
+    const modales = Array.from(document.querySelectorAll('div')).filter(d => d.innerText && d.innerText.includes(`ID: ${jugadorId}`) && d.offsetWidth < 500);
+    const modalActual = modales[modales.length - 1];
+    if (modalActual && modalActual.innerText.toLowerCase().includes(miNombre)) {
+      return alert('No puedes darte like a ti mismo.');
+    }
+  }
+
+  const refJugador = window.db.ref('likes_jugadores/' + jugadorId);
+  refJugador.transaction((datos) => {
+    if (!datos) datos = { total: 0, historial: {} };
+    if (!datos.historial) datos.historial = {};
+
+    const llaveDiaria = `${miClave}_${hoy}`;
+    if (datos.historial[llaveDiaria]) {
+      return; // Ya dio like hoy a este jugador, cancela
+    }
+
+    datos.historial[llaveDiaria] = true;
+    datos.total = (datos.total || 0) + 1;
+    return datos;
+  });
+}
+
+iniciarSistemaLikesJugadores();
+
+// --- FONDO PERSONALIZABLE (FOTO O GIF) EN LA TARJETA EMERGENTE POR CADA JUGADOR ---
+function iniciarFondosTarjetaJugador() {
+  if (typeof window.db === 'undefined') {
+    setTimeout(iniciarFondosTarjetaJugador, 500);
+    return;
+  }
+
+  let fondosModalCache = {};
+
+  // 1. Escuchar los fondos que cada jugador guarde para su tarjeta
+  window.db.ref('fondos_tarjeta_jugador').on('value', (snap) => {
+    fondosModalCache = snap.val() || {};
+  });
+
+  // 2. Aplicar el fondo (foto o GIF) cuando alguien abre la ventana emergente de ese jugador
+  setInterval(() => {
+    const modales = Array.from(document.querySelectorAll('div')).filter(div =>
+      div.innerText &&
+      div.innerText.includes('SOBRE EL JUGADOR') &&
+      div.innerText.includes('ID:') &&
+      div.offsetParent !== null &&
+      div.children.length >= 3 &&
+      div.offsetWidth < 500
+    );
+
+    const modal = modales[modales.length - 1];
+    if (modal) {
+      const matchId = modal.innerText.match(/ID:\s*(\d+)/);
+      const jugadorId = matchId ? matchId[1] : null;
+      const fondoUrl = jugadorId ? fondosModalCache[jugadorId] : null;
+
+      if (fondoUrl) {
+        modal.style.backgroundImage = `linear-gradient(180deg, rgba(10,12,18,0.45) 0%, rgba(10,12,18,0.88) 100%), url('${fondoUrl}')`;
+        modal.style.backgroundSize = 'cover';
+        modal.style.backgroundPosition = 'center';
+      } else {
+        modal.style.backgroundImage = '';
+      }
+    }
+
+    // 3. Mostrar el editor dentro de la pestaña "Perfil" para que cada jugador ponga su propio GIF o Foto
+    const vistaPerfil = document.getElementById('view-perfil');
+    if (vistaPerfil && !document.getElementById('boxFondoPersonalUsuario')) {
+      const matchMiId = vistaPerfil.innerText.match(/ID:\s*(\d+)/);
+      if (matchMiId) {
+        const miId = matchMiId[1];
+        const editor = document.createElement('div');
+        editor.id = 'boxFondoPersonalUsuario';
+        editor.style.cssText = 'margin: 14px 0; padding: 14px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 12px;';
+        editor.innerHTML = `
+          <div style="font-size:12px; font-weight:800; color:#38bdf8; margin-bottom:6px;">🎨 PERSONALIZAR FONDO DE MI TARJETA (FOTO O GIF)</div>
+          <div style="font-size:11px; color:#94a3b8; margin-bottom:8px;">Sube una imagen o pega el enlace de un GIF animado (.gif) para tu ventana de perfil:</div>
+          <input id="inputGifUrlUsuario" type="text" placeholder="Pega enlace de GIF o imagen (https://...gif)" style="width:100%; padding:8px; margin-bottom:6px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#fff; font-size:12px;">
+          <input id="inputFotoFileUsuario" type="file" accept="image/*" style="width:100%; margin-bottom:8px; color:#cbd5e1; font-size:11px;">
+          <div style="display:flex; gap:6px;">
+            <button onclick="guardarMiFondoTarjeta('${miId}')" style="flex:1; padding:8px; background:#38bdf8; color:#0f172a; font-weight:800; border:none; border-radius:6px; cursor:pointer; font-size:12px;">💾 GUARDAR MI FONDO</button>
+            <button onclick="borrarMiFondoTarjeta('${miId}')" style="padding:8px 12px; background:#ef4444; color:#fff; font-weight:800; border:none; border-radius:6px; cursor:pointer; font-size:12px;">🗑️ QUITAR</button>
+          </div>
+        `;
+        vistaPerfil.appendChild(editor);
+      }
+    }
+  }, 600);
+}
+
+function guardarMiFondoTarjeta(miId) {
+  const urlTexto = document.getElementById('inputGifUrlUsuario')?.value.trim();
+  const archivo = document.getElementById('inputFotoFileUsuario')?.files[0];
+
+  if (urlTexto) {
+    window.db.ref('fondos_tarjeta_jugador/' + miId).set(urlTexto);
+    return alert('¡Fondo / GIF guardado en tu tarjeta!');
+  }
+
+  if (archivo) {
+    // Si es un GIF animado desde galería, lo guarda directo sin convertir para no perder el movimiento
+    if (archivo.type === 'image/gif') {
+      if (archivo.size > 1500000) return alert('El GIF es muy pesado (máx 1.5 MB). Usa un enlace directo .gif para mejor velocidad.');
+      const rGif = new FileReader();
+      rGif.onload = (e) => {
+        window.db.ref('fondos_tarjeta_jugador/' + miId).set(e.target.result);
+        alert('¡GIF animado guardado en tu tarjeta!');
+      };
+      rGif.readAsDataURL(archivo);
+      return;
+    }
+
+    // Si es foto normal, optimiza tamaño y guarda
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 650 / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        window.db.ref('fondos_tarjeta_jugador/' + miId).set(canvas.toDataURL('image/jpeg', 0.85));
+        alert('¡Foto de fondo guardada en tu tarjeta!');
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(archivo);
+    return;
+  }
+
+  alert('Pega un enlace de GIF/imagen o selecciona un archivo de tu galería.');
+}
+
+function borrarMiFondoTarjeta(miId) {
+  window.db.ref('fondos_tarjeta_jugador/' + miId).remove();
+  alert('Fondo eliminado de tu tarjeta.');
+}
+
+iniciarFondosTarjetaJugador();
+
+// --- FUNCIÓN AUXILIAR: DETECTA SI REALMENTE HAY SESIÓN INICIADA ---
+function obtenerUsuarioLogueadoReal() {
+  const btnSesion = document.querySelector('.btn-login');
+  if (!btnSesion) return null;
+  const txt = btnSesion.innerText.replace(/[\u{1F300}-\u{1FAFF}]/gu, '').trim(); // Quita emojis como 👤
+  const upper = txt.toUpperCase();
+  if (!txt || upper.includes('ENTRAR') || upper.includes('REGISTRO') || upper.includes('INICIAR') || upper.includes('LOGIN')) {
+    return null;
+  }
+  return txt;
+}
+
+// --- 1. SISTEMA DE LIKES DIARIOS (ESTRICTAMENTE CON SESIÓN INICIADA) ---
+function iniciarSistemaLikesJugadores() {
+  if (typeof window.db === 'undefined') {
+    setTimeout(iniciarSistemaLikesJugadores, 500);
+    return;
+  }
+
+  let likesCache = {};
+  window.db.ref('likes_jugadores').on('value', (snap) => {
+    likesCache = snap.val() || {};
+  });
+
+  setInterval(() => {
+    const modales = Array.from(document.querySelectorAll('div')).filter(div =>
+      div.innerText &&
+      div.innerText.includes('SOBRE EL JUGADOR') &&
+      div.innerText.includes('ID:') &&
+      div.offsetParent !== null &&
+      div.children.length >= 3 &&
+      div.offsetWidth > 200 &&
+      div.offsetWidth < 500
+    );
+
+    const modal = modales[modales.length - 1];
+    if (!modal) return;
+
+    const matchId = modal.innerText.match(/ID:\s*(\d+)/);
+    if (!matchId) return;
+    const jugadorId = matchId[1];
+
+    const usuarioReal = obtenerUsuarioLogueadoReal();
+    const miClave = usuarioReal ? usuarioReal.toLowerCase().replace(/[.#$\[\]\/]/g, '_') : null;
+
+    const hoy = new Date().toISOString().split('T')[0];
+    const datosJugador = likesCache[jugadorId] || {};
+    const totalLikes = datosJugador.total || 0;
+    const yaDioLikeHoy = (miClave && datosJugador.historial && datosJugador.historial[`${miClave}_${hoy}`]);
+
+    let contenedorLike = modal.querySelector('#boxLikeJugadorModal');
+    if (!contenedorLike) {
+      contenedorLike = document.createElement('div');
+      contenedorLike.id = 'boxLikeJugadorModal';
+      contenedorLike.style.cssText = 'margin-top: 12px; text-align: center; position: relative; z-index: 2;';
+      modal.appendChild(contenedorLike);
+    }
+
+    const firmaEstado = `${jugadorId}_${totalLikes}_${!!yaDioLikeHoy}_${!!miClave}`;
+    if (contenedorLike.dataset.firma === firmaEstado) return;
+    contenedorLike.dataset.firma = firmaEstado;
+
+    contenedorLike.innerHTML = `
+      <button type="button" onclick="darLikeAJugador('${jugadorId}')"
+        ${(!miClave || yaDioLikeHoy) ? 'disabled' : ''}
+        style="width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid ${!miClave ? '#64748b' : (yaDioLikeHoy ? '#22c55e' : '#f43f5e')}; background: ${!miClave ? 'rgba(15, 23, 42, 0.85)' : (yaDioLikeHoy ? 'rgba(34, 197, 94, 0.25)' : 'rgba(244, 63, 94, 0.3)')}; color: #fff; font-weight: 800; font-size: 13px; cursor: ${(!miClave || yaDioLikeHoy) ? 'not-allowed' : 'pointer'}; display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <span>${!miClave ? '🔒 INICIA SESIÓN PARA DAR LIKE' : (yaDioLikeHoy ? '💖 LIKE ENVIADO HOY' : '❤️ DAR LIKE AL JUGADOR')}</span>
+        <span style="background: rgba(0,0,0,0.5); padding: 2px 8px; border-radius: 99px; font-size: 12px;">${totalLikes}</span>
+      </button>
+    `;
+  }, 500);
+}
+
+function darLikeAJugador(jugadorId) {
+  if (typeof window.db === 'undefined') return;
+
+  // Doble verificación estricta al hacer clic
+  const usuarioReal = obtenerUsuarioLogueadoReal();
+  if (!usuarioReal) {
+    return alert('Debes iniciar sesión con tu cuenta registrada para dar like.');
+  }
+
+  const miClave = usuarioReal.toLowerCase().replace(/[.#$\[\]\/]/g, '_');
+  const hoy = new Date().toISOString().split('T')[0];
+
+  // Evitar auto-like
+  const modales = Array.from(document.querySelectorAll('div')).filter(d => d.innerText && d.innerText.includes(`ID: ${jugadorId}`) && d.offsetWidth < 500);
+  const modalActual = modales[modales.length - 1];
+  if (modalActual && modalActual.innerText.toLowerCase().includes(usuarioReal.toLowerCase())) {
+    return alert('No puedes darte like a ti mismo.');
+  }
+
+  const refJugador = window.db.ref('likes_jugadores/' + jugadorId);
+  refJugador.transaction((datos) => {
+    if (!datos) datos = { total: 0, historial: {} };
+    if (!datos.historial) datos.historial = {};
+
+    const llaveDiaria = `${miClave}_${hoy}`;
+    if (datos.historial[llaveDiaria]) return;
+
+    datos.historial[llaveDiaria] = true;
+    datos.total = (datos.total || 0) + 1;
+    return datos;
+  });
+}
+// --- 2. FONDO PERSONALIZABLE (FOTO, GIF O VIDEO MP4) EN LA TARJETA EMERGENTE ---
+function iniciarFondosTarjetaJugador() {
+  if (typeof window.db === 'undefined') {
+    setTimeout(iniciarFondosTarjetaJugador, 500);
+    return;
+  }
+
+  let fondosModalCache = {};
+  window.db.ref('fondos_tarjeta_jugador').on('value', (snap) => {
+    fondosModalCache = snap.val() || {};
+  });
+
+  setInterval(() => {
+    // A. Buscar el contenedor exacto del modal abierto
+    const todosDivs = Array.from(document.querySelectorAll('div'));
+    const candidato = todosDivs.reverse().find(div =>
+      div.offsetParent !== null &&
+      div.innerText &&
+      div.innerText.includes('SOBRE EL JUGADOR') &&
+      div.innerText.includes('ID:') &&
+      div.clientWidth >= 260 &&
+      div.clientWidth <= 700 &&
+      div.clientHeight >= 300
+    );
+
+    if (candidato) {
+      const matchId = candidato.innerText.match(/ID:\s*(\d+)/);
+      const jugadorId = matchId ? matchId[1] : null;
+      let fondoUrl = jugadorId ? fondosModalCache[jugadorId] : null;
+
+      if (!fondoUrl) {
+        const txt = candidato.innerText.toLowerCase();
+        for (const [clave, url] of Object.entries(fondosModalCache)) {
+          if (url && clave.length > 2 && txt.includes(clave.toLowerCase())) {
+            fondoUrl = url;
+            break;
+          }
+        }
+      }
+
+      const videoPrevio = candidato.querySelector('#videoFondoTarjetaJugador');
+
+      if (fondoUrl) {
+        candidato.style.position = 'relative';
+        candidato.style.overflow = 'hidden';
+        const esVideo = fondoUrl.startsWith('data:video') || /\.(mp4|webm|mov|ogg)/i.test(fondoUrl);
+
+        if (esVideo) {
+          candidato.style.setProperty('background', 'rgba(10, 12, 18, 0.55)', 'important');
+          if (!videoPrevio || videoPrevio.getAttribute('src') !== fondoUrl) {
+            if (videoPrevio) videoPrevio.remove();
+            const vid = document.createElement('video');
+            vid.id = 'videoFondoTarjetaJugador';
+            vid.src = fondoUrl;
+            vid.autoplay = true;
+            vid.loop = true;
+            vid.muted = true;
+            vid.playsInline = true;
+            vid.style.cssText = 'position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; opacity:0.75; pointer-events:none;';
+            candidato.prepend(vid);
+            vid.play().catch(() => {});
+          }
+          Array.from(candidato.children).forEach(hijo => {
+            if (hijo.id !== 'videoFondoTarjetaJugador') {
+              hijo.style.position = 'relative';
+              hijo.style.zIndex = '1';
+            }
+          });
+        } else {
+          if (videoPrevio) videoPrevio.remove();
+          candidato.style.setProperty('background', `linear-gradient(180deg, rgba(10,12,18,0.25) 0%, rgba(10,12,18,0.82) 100%), url('${fondoUrl}') center / cover no-repeat`, 'important');
+        }
+      } else {
+        if (videoPrevio) videoPrevio.remove();
+        candidato.style.removeProperty('background');
+      }
+    }
+
+    // B. Mostrar el editor en la pestaña "Perfil"
+    const vistaPerfil = document.getElementById('view-perfil');
+    const usuarioReal = obtenerUsuarioLogueadoReal();
+    const boxExistente = document.getElementById('boxFondoPersonalUsuario');
+
+    if (vistaPerfil && usuarioReal && !boxExistente) {
+            const miNombre = usuarioReal.toLowerCase().replace(/[.#$\[\]\/]/g, '_');
+      const miId = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? String(currentUser.id) : miNombre;
+
+      const editor = document.createElement('div');
+      editor.id = 'boxFondoPersonalUsuario';
+      editor.style.cssText = 'margin: 14px 0; padding: 14px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 12px;';
+      editor.innerHTML = `
+        <div style="font-size:12px; font-weight:800; color:#38bdf8; margin-bottom:6px;">🎨 PERSONALIZAR FONDO DE MI TARJETA (FOTO, GIF O VIDEO)</div>
+        <div style="font-size:11px; color:#94a3b8; margin-bottom:8px;">Sube tu video MP4, GIF o foto desde tu galería, o pega un enlace directo:</div>
+        <input id="inputGifUrlUsuario" type="text" placeholder="Enlace directo terminado en .gif o .mp4 (opcional)" style="width:100%; padding:8px; margin-bottom:6px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#fff; font-size:12px;">
+        <input id="inputFotoFileUsuario" type="file" accept="image/*,video/mp4,video/webm" style="width:100%; margin-bottom:8px; color:#cbd5e1; font-size:11px;">
+        <div style="display:flex; gap:6px;">
+          <button type="button" onclick="guardarMiFondoTarjeta('${miId}', '${miNombre}')" style="flex:1; padding:8px; background:#38bdf8; color:#0f172a; font-weight:800; border:none; border-radius:6px; cursor:pointer; font-size:12px;">💾 GUARDAR MI FONDO</button>
+          <button type="button" onclick="borrarMiFondoTarjeta('${miId}', '${miNombre}')" style="padding:8px 12px; background:#ef4444; color:#fff; font-weight:800; border:none; border-radius:6px; cursor:pointer; font-size:12px;">🗑️ QUITAR</button>
+        </div>
+      `;
+      vistaPerfil.appendChild(editor);
+    } else if (!usuarioReal && boxExistente) {
+      boxExistente.remove();
+    }
+  }, 600);
+}
+
+function guardarMiFondoTarjeta(miId, miNombre) {
+  if (!obtenerUsuarioLogueadoReal()) return alert('Inicia sesión primero.');
+  let urlTexto = document.getElementById('inputGifUrlUsuario')?.value.trim();
+  const archivo = document.getElementById('inputFotoFileUsuario')?.files[0];
+
+  const guardarEnFirebase = (valorFinal) => {
+    const promesas = [];
+    const idEnRanking = Array.from(document.querySelectorAll('.rank-card')).find(c => c.innerText.toLowerCase().includes(miNombre))?.innerText.match(/ID:\s*(\d+)/)?.[1];
+    if (idEnRanking) promesas.push(window.db.ref('fondos_tarjeta_jugador/' + idEnRanking).set(valorFinal));
+
+    if (miId) promesas.push(window.db.ref('fondos_tarjeta_jugador/' + miId).set(valorFinal));
+    if (miNombre) promesas.push(window.db.ref('fondos_tarjeta_jugador/' + miNombre).set(valorFinal));
+    Promise.all(promesas)
+      .then(() => alert('¡Fondo animado guardado con éxito! Abre tu nombre en el Ranking para verlo.'))
+      .catch(() => alert('El archivo es muy pesado para la base de datos. Intenta con uno más ligero.'));
+  };
+
+  if (urlTexto) {
+    guardarEnFirebase(urlTexto);
+    return;
+  }
+
+  if (archivo) {
+    if (archivo.type === 'image/gif' || archivo.type.startsWith('video/')) {
+      if (archivo.size > 2500000) {
+        return alert('Este archivo pesa más de 2.5 MB. Usa uno más ligero.');
+      }
+      const rMedia = new FileReader();
+      rMedia.onload = (e) => guardarEnFirebase(e.target.result);
+      rMedia.readAsDataURL(archivo);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 650 / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        guardarEnFirebase(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(archivo);
+    return;
+  }
+
+  alert('Selecciona el video MP4, GIF o foto que descargaste.');
+}
+
+function borrarMiFondoTarjeta(miId, miNombre) {
+  if (miId) window.db.ref('fondos_tarjeta_jugador/' + miId).remove();
+  if (miNombre) window.db.ref('fondos_tarjeta_jugador/' + miNombre).remove();
+  alert('Fondo eliminado de tu tarjeta.');
+}
+
+iniciarFondosTarjetaJugador();
+
+	
 </script>
 
 
