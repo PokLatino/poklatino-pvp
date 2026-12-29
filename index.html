@@ -608,6 +608,8 @@ sincronizarEstadoGiro(data);
             btnEntrega.onclick = () => {
               if (confirm('¿Confirmas que ya entregaste el premio? Se quitará de aquí pero seguirá en el historial.')) {
                 window.db.ref('ultimo_ganador_fijo').remove();
+window.db.ref('candado_sorteo_manual').set(false);
+
               }
             };
             cajaGanador.appendChild(btnEntrega);
@@ -3591,24 +3593,40 @@ setInterval(()=>{
     window.open(linkGrupo, "_blank");
   }
 
-// --- 1. GUARDAR GANADOR FIJO E HISTORIAL ---
+// --- 1. GUARDAR GANADOR FIJO E HISTORIAL (CANDADO MANUAL HASTA ENTREGAR PREMIO) ---
 function guardarGanadorEnHistorial(nombreGanador, giroId) {
   if (typeof window.db === 'undefined' || !nombreGanador) return;
-  
-  // Guardar como ganador fijo hasta el próximo sorteo
-  window.db.ref('ultimo_ganador_fijo').set({
-    nombre: nombreGanador,
-    fecha: Date.now()
-  });
 
-  // Guardar en historial evitando duplicados por giroId
-  const fechaTexto = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  window.db.ref('historial_ganadores/' + giroId).set({
-    nombre: nombreGanador,
-    fecha: fechaTexto,
-    timestamp: Date.now()
+  const lockRef = window.db.ref('candado_sorteo_manual');
+
+  // Solo permite guardar si el sorteo está ABIERTO (false/null). Una vez ganado, queda CERRADO (true).
+  lockRef.transaction((estaCerrado) => {
+    if (estaCerrado === true) {
+      return; // Ya hay un ganador pendiente de entrega, bloquea cualquier otro registro
+    }
+    return true; // Registra este ganador único y CIERRA el sorteo hasta que tú entregues el premio
+  }, (error, committed) => {
+    if (error || !committed) return;
+
+    const ahora = Date.now();
+
+    // 1. Deja al ganador fijo arriba hasta que tú entregues el premio
+    window.db.ref('ultimo_ganador_fijo').set({
+      nombre: nombreGanador,
+      fecha: ahora
+    });
+
+    // 2. Guarda una sola vez en el historial permanente
+    const fechaTexto = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const idUnico = 'giro_' + ahora;
+    window.db.ref('historial_ganadores/' + idUnico).set({
+      nombre: nombreGanador,
+      fecha: fechaTexto,
+      timestamp: ahora
+    });
   });
 }
+
 
 // --- 2. MOSTRAR LISTA DE GANADORES Y PERMITIR ELIMINAR AL CREADOR ---
 function iniciarHistorialGanadores() {
@@ -3750,16 +3768,22 @@ function iniciarBannersJugadores() {
           break;
         }
       }
-
       if (imgEncontrada) {
-        fila.style.backgroundImage = `linear-gradient(90deg, rgba(10,12,18,0.80) 0%, rgba(10,12,18,0.20) 100%), url('${imgEncontrada}')`;
+        fila.style.backgroundImage = `url('${imgEncontrada}')`;
         fila.style.backgroundSize = 'cover';
-        fila.style.backgroundPosition = 'center right';
-        fila.style.border = '1px solid rgba(250, 204, 21, 0.55)';
-      } else {
+        fila.style.backgroundPosition = 'center';
+        fila.style.textShadow = '0 1px 3px #000, 0 0 8px #000';
+        fila.querySelectorAll('div, span').forEach(el => {
+          if (el.textContent.trim().endsWith('LP') && el.children.length === 0) {
+            el.style.color = '#ffffff';
+            el.style.textShadow = '0 1px 2px #000, 0 0 6px #000, 0 0 10px #000';
+          }
+        });
+           } else {
         fila.style.backgroundImage = '';
-        fila.style.border = '';
+        fila.style.textShadow = '';
       }
+
     });
 
     const vistaPerfil = document.getElementById('view-perfil');
@@ -3840,8 +3864,83 @@ function quitarBannerJugador() {
 }
 
 iniciarBannersJugadores();
+// --- PULIDO VISUAL COMPLETO: TOP 3, RACHAS, WR ABAJO Y FLECHA JUNTO AL PUESTO ---
+function aplicarPulidoVisualRanking() {
+  const tarjetas = document.querySelectorAll('.rank-card');
+  tarjetas.forEach((card, index) => {
+    // 1. Podio Top 3 exclusivo (Puesto 2 Plata, Puesto 3 Bronce)
+    if (index === 1) {
+      card.style.border = '1px solid rgba(203, 213, 225, 0.65)';
+      card.style.boxShadow = 'inset 0 0 12px rgba(203, 213, 225, 0.08)';
+    } else if (index === 2) {
+      card.style.border = '1px solid rgba(217, 119, 6, 0.65)';
+      card.style.boxShadow = 'inset 0 0 12px rgba(217, 119, 6, 0.08)';
+    }
+
+    // 2. Mover la flechita desplegable (▾) debajo del número de puesto (1, 2, 3...)
+    const numPuesto = card.firstElementChild?.firstElementChild;
+    const flechaBtn = Array.from(card.querySelectorAll('div, span, button')).find(el => {
+      const t = el.textContent.trim();
+      return (t === '▾' || t === '▼' || t === '▴' || t === '▲' || (typeof el.className === 'string' && (el.className.includes('arrow') || el.className.includes('toggle')))) && el.children.length === 0;
+    });
+
+    if (numPuesto && flechaBtn && !flechaBtn.dataset.movida) {
+      flechaBtn.dataset.movida = 'true';
+      flechaBtn.style.width = '18px';
+      flechaBtn.style.height = '18px';
+      flechaBtn.style.fontSize = '10px';
+      flechaBtn.style.marginTop = '4px';
+      numPuesto.style.display = 'flex';
+      numPuesto.style.flexDirection = 'column';
+      numPuesto.style.alignItems = 'center';
+      numPuesto.style.justifyContent = 'center';
+      numPuesto.appendChild(flechaBtn);
+    }
+
+    let valorWR = null;
+
+    // 3. Ocultar "0 RACHA" y capturar el WR de arriba para bajarlo
+    card.querySelectorAll('span, div').forEach(el => {
+      if (el.children.length > 0) return;
+      const txt = el.textContent.trim().toUpperCase();
+
+           if (txt.includes('RACHA')) {
+        const num = txt.replace(/[^0-9]/g, '');
+        if (!num || num === '0') {
+          el.style.display = 'none';
+        } else {
+          el.textContent = `🔥 ${num}`;
+          el.style.padding = '2px 7px';
+          el.style.fontSize = '11px';
+          el.style.fontWeight = '900';
+          el.style.borderRadius = '6px';
+        }
+      }
+      if (txt.endsWith('LP')) {
+        el.style.color = '#ffffff';
+        el.style.textShadow = '0 1px 2px #000, 0 0 6px #000, 0 0 10px #000';
+      }
 
 
+      if (txt.endsWith('WR') && txt !== '-- WR') {
+        const porcentaje = txt.replace('WR', '').trim();
+        valorWR = (porcentaje === '0%') ? '--' : porcentaje;
+        el.style.display = 'none';
+      }
+    });
+
+    // 4. Mostrar el WR abajo junto a "Partidas: XV - YD"
+    if (valorWR) {
+      card.querySelectorAll('div, p, span').forEach(el => {
+        if (el.innerHTML && el.innerHTML.includes('Partidas:') && !el.innerHTML.includes('• WR:')) {
+          el.innerHTML = el.innerHTML + ` &bull; WR: <strong>${valorWR}</strong>`;
+        }
+      });
+    }
+  });
+}
+
+setInterval(aplicarPulidoVisualRanking, 800);
 </script>
 
 
