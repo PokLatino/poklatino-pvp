@@ -265,7 +265,11 @@
           <!-- Panel de control para ti (Organizador - oculto por defecto) -->
     <div id="panelAdminSorteo" style="display: none; margin-top: 16px; padding: 14px; background: rgba(0,0,0,0.4); border: 1px dashed rgba(251, 191, 36, 0.5); border-radius: 12px; text-align: left;">
       <div style="font-size: 12px; font-weight: 800; color: #fbbf24; margin-bottom: 10px; text-align: center;">👑 Panel del Organizador</div>
-      
+          <!-- 0. Botón para abrir/iniciar el sorteo -->
+    <button id="btnIniciarSorteoAdmin" onclick="adminIniciarSorteo()" style="width: 100%; padding: 10px; margin-bottom: 12px; font-size: 12px; font-weight: 800; background: #10b981; color: #052e16; border: none; border-radius: 8px; cursor: pointer;">
+      🚀 INICIAR SORTEO (ABRIR INSCRIPCIONES)
+    </button>
+
       <!-- 1. Subir imagen desde la galería -->
       <label style="font-size: 11px; color: #cbd5e1; display: block; margin-bottom: 4px;">🖼️ Elegir foto del premio (Galería):</label>
       <div style="display: flex; gap: 6px; margin-bottom: 10px;">
@@ -300,26 +304,39 @@
   let listaParticipantesSorteo = [];
   let tiempoFinSorteo = 0;
   let sorteoYaGiro = false;
+  let sorteoActivo = false;
   let anguloRuleta = 0;
 
-  // Conectar con tu Firebase en tiempo real
   setTimeout(() => {
     if (typeof db !== 'undefined') {
       db.ref('sorteo_activo').on('value', (snap) => {
         const data = snap.val() || {};
-        
-        if (data.fotoPremio) {
-          document.getElementById('fotoPremioRuleta').src = data.fotoPremio;
+        sorteoActivo = Boolean(data.activo);
+
+        const btnAdmin = document.getElementById('btnIniciarSorteoAdmin');
+        if (btnAdmin) {
+          if (sorteoActivo) {
+            btnAdmin.innerText = "🟢 SORTEO EN CURSO (INSCRIPCIONES ABIERTAS)";
+            btnAdmin.style.background = "#1e293b";
+            btnAdmin.style.color = "#34d399";
+            btnAdmin.style.border = "1px solid #10b981";
+          } else {
+            btnAdmin.innerText = "🚀 INICIAR SORTEO (ABRIR INSCRIPCIONES)";
+            btnAdmin.style.background = "#10b981";
+            btnAdmin.style.color = "#052e16";
+            btnAdmin.style.border = "none";
+          }
         }
 
-        if (data.tiempoFin) {
-          tiempoFinSorteo = data.tiempoFin;
-        } else {
-          tiempoFinSorteo = Date.now() + (60 * 60 * 1000);
-          db.ref('sorteo_activo/tiempoFin').set(tiempoFinSorteo);
-        }
+        if (data.fotoPremio) document.getElementById('fotoPremioRuleta').src = data.fotoPremio;
+        if (data.tiempoFin) tiempoFinSorteo = data.tiempoFin;
 
-        listaParticipantesSorteo = data.participantes ? Object.values(data.participantes) : [];
+        listaParticipantesSorteo = data.participantes
+          ? Object.values(data.participantes)
+              .map(p => (typeof p === 'object' && p !== null) ? (p.nickname || p.nombre || p.name || "") : String(p || ""))
+              .map(s => s.trim())
+              .filter(s => s !== "" && s !== "[object Object]")
+          : [];
         dibujarRuleta();
 
         if (data.ganador) {
@@ -334,17 +351,18 @@
     }
   }, 1200);
 
-  // Dibujar la ruleta con los nombres
   function dibujarRuleta() {
     const canvas = document.getElementById('ruletaCanvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const nombres = listaParticipantesSorteo.length > 0 ? listaParticipantesSorteo : ["Esperando jugadores..."];
+    const nombres = listaParticipantesSorteo.length > 0 ? listaParticipantesSorteo : ["Esperando inicio..."];
     const total = nombres.length;
     const arco = (2 * Math.PI) / total;
     const colores = ['#ff1e56', '#1e293b', '#7c3aed', '#0f172a', '#e11d48', '#334155'];
-
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    let fontSize = total > 80 ? 6 : total > 45 ? 8 : total > 25 ? 10 : 12;
+    let maxChars = total > 80 ? 10 : total > 45 ? 11 : total > 25 ? 12 : 14;
 
     for (let i = 0; i < total; i++) {
       const angulo = i * arco;
@@ -354,104 +372,105 @@
       ctx.arc(150, 150, 148, angulo, angulo + arco);
       ctx.lineTo(150, 150);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-      ctx.stroke();
 
-      ctx.save();
-      ctx.translate(150, 150);
-      ctx.rotate(angulo + arco / 2);
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 12px system-ui, sans-serif";
-      ctx.fillText(String(nombres[i]).substring(0, 14), 135, 4);
-      ctx.restore();
-    }
-
-    document.getElementById('contadorInscritosSorteo').innerText = listaParticipantesSorteo.length;
-  }
-
-  // Botón de inscripción para usuarios registrados
-  function inscribirmeEnRuleta() {
-  let nickUsuario = "";
-
-  if (typeof currentUser !== 'undefined' && currentUser && currentUser.nickname) {
-    nickUsuario = currentUser.nickname;
-  } else {
-    const savedUser = localStorage.getItem('poklatino_user');
-    if (savedUser) {
-      try {
-        const parsed = JSON.parse(savedUser);
-        nickUsuario = parsed.nickname || "";
-      } catch (e) {}
-    }
-  }
-
-  if (!nickUsuario) {
-    alert("⚠️ Primero debes registrarte o iniciar sesión (botón ENTRAR arriba a la derecha) para participar en el sorteo.");
-    if (typeof openModal === 'function') openModal();
-    return;
-  }
-
-  if (listaParticipantesSorteo.includes(nickUsuario)) {
-    alert("✅ ¡Ya estás inscrito! Tu nombre ya aparece en la ruleta.");
-    return;
-  }
-	
-    const claveSegura = nickUsuario.replace(/[.#$\[\]]/g, "_");
-    db.ref('sorteo_activo/participantes/' + claveSegura).set(nickUsuario)
-      .then(() => {
-        alert(`🎉 ¡Te inscribiste con éxito, ${nickUsuario}! Mira tu nombre en la ruleta.`);
-      });
-  }
-
-  // Cuenta regresiva cada segundo
-  setInterval(() => {
-    if (!tiempoFinSorteo) return;
-    const restante = tiempoFinSorteo - Date.now();
-
-    if (restante <= 0) {
-      document.getElementById('sorteoTimer').innerText = "00:00:00";
-      if (!sorteoYaGiro && listaParticipantesSorteo.length > 0) {
-        ejecutarGiroRuleta();
+      if (total <= 120) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = total > 60 ? 0.5 : 1;
+        ctx.stroke();
       }
+      if (total <= 150 || i % 2 === 0) {
+        ctx.save();
+        ctx.translate(150, 150);
+        ctx.rotate(angulo + arco / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
+        ctx.fillText(String(nombres[i]).substring(0, maxChars), 138, fontSize / 3);
+        ctx.restore();
+      }
+    }
+    const contadorEl = document.getElementById('contadorInscritosSorteo');
+    if (contadorEl) contadorEl.innerText = listaParticipantesSorteo.length;
+  }
+
+  function inscribirmeEnRuleta() {
+    if (!sorteoActivo) {
+      alert("⏳ El sorteo aún no ha iniciado. Espera a que el organizador abra las inscripciones.");
       return;
     }
+    if (sorteoYaGiro) {
+      alert("🔒 Este sorteo ya finalizó. Espera al próximo sorteo.");
+      return;
+    }
+    let nickUsuario = "";
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.nickname) {
+      nickUsuario = currentUser.nickname;
+    } else {
+      const savedUser = localStorage.getItem('poklatino_user');
+      if (savedUser) {
+        try { nickUsuario = JSON.parse(savedUser).nickname || ""; } catch (e) {}
+      }
+    }
+    if (!nickUsuario) {
+      alert("⚠️ Primero debes registrarte o iniciar sesión (botón ENTRAR arriba a la derecha) para participar en el sorteo.");
+      if (typeof openModal === 'function') openModal();
+      return;
+    }
+    if (listaParticipantesSorteo.includes(nickUsuario)) {
+      alert("✅ ¡Ya estás inscrito! Tu nombre ya aparece en la ruleta.");
+      return;
+    }
+    const claveSegura = nickUsuario.replace(/[.#$\[\]\/]/g, "_");
+    db.ref('sorteo_activo/participantes/' + claveSegura).set(nickUsuario)
+      .then(() => alert(`🎉 ¡Te inscribiste con éxito, ${nickUsuario}! Mira tu nombre en la ruleta.`));
+  }
 
+  setInterval(() => {
+    const timerEl = document.getElementById('sorteoTimer');
+    if (!timerEl) return;
+    if (!sorteoActivo) {
+      timerEl.innerText = "ESPERANDO INICIO";
+      return;
+    }
+    if (!tiempoFinSorteo) return;
+    const restante = tiempoFinSorteo - Date.now();
+    if (restante <= 0) {
+      timerEl.innerText = "00:00:00";
+      if (!sorteoYaGiro && listaParticipantesSorteo.length > 0) ejecutarGiroRuletaSorteo();
+      return;
+    }
     const h = Math.floor(restante / 3600000);
     const m = Math.floor((restante % 3600000) / 60000);
     const s = Math.floor((restante % 60000) / 1000);
-
-    document.getElementById('sorteoTimer').innerText =
-      `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    timerEl.innerText = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }, 1000);
 
-  // Animación de giro y ganador
-  function ejecutarGiroRuleta() {
+  function ejecutarGiroRuletaSorteo() {
     if (sorteoYaGiro || listaParticipantesSorteo.length === 0) return;
     sorteoYaGiro = true;
-
     const vueltas = 360 * 6;
     const extra = Math.floor(Math.random() * 360);
     anguloRuleta += vueltas + extra;
-
     const canvas = document.getElementById('ruletaCanvas');
-    canvas.style.transform = `rotate(${anguloRuleta}deg)`;
-
+    if (canvas) {
+      canvas.style.transition = 'transform 6s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+      canvas.style.transform = `rotate(${anguloRuleta}deg)`;
+    }
     setTimeout(() => {
       const gradosReales = anguloRuleta % 360;
       const anguloFlecha = (270 - gradosReales + 360) % 360;
       const tamanoSector = 360 / listaParticipantesSorteo.length;
       const indiceGanador = Math.floor(anguloFlecha / tamanoSector);
       const ganador = listaParticipantesSorteo[indiceGanador];
-
       document.getElementById('nombreGanadorSorteo').innerText = ganador;
       document.getElementById('cajaGanadorSorteo').style.display = 'block';
-
-      db.ref('sorteo_activo/ganador').set(ganador);
+      if (typeof db !== 'undefined') {
+        db.ref('sorteo_activo/ganador').set(ganador);
+        db.ref('sorteo_activo/activo').set(false);
+      }
     }, 6100);
   }
 
-    // Verificar automáticamente si entraste con tu cuenta de creador
   setInterval(() => {
     const panelAdmin = document.getElementById('panelAdminSorteo');
     if (panelAdmin && typeof esModoCreador === 'function') {
@@ -459,29 +478,18 @@
     }
   }, 1000);
 
-    // Subir foto desde galería, comprimirla y guardarla en Firebase
-   function subirFotoDesdeGaleria(event) {
+  function subirFotoDesdeGaleria(event) {
     const archivo = event.target.files[0];
     if (!archivo) return;
-
     const lector = new FileReader();
     lector.onload = function(e) {
-      // 1. Mostrar la imagen al instante en pantalla
       document.getElementById('fotoPremioRuleta').src = e.target.result;
-
-      // 2. Comprimir y guardar en Firebase para que los demás la vean
       const img = new Image();
       img.onload = function() {
         const canvas = document.createElement('canvas');
-        canvas.width = 240;
-        canvas.height = 310;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, 240, 310);
-        const fotoComprimida = canvas.toDataURL('image/jpeg', 0.85);
-
-        if (typeof db !== 'undefined') {
-          db.ref('sorteo_activo/fotoPremio').set(fotoComprimida);
-        }
+        canvas.width = 240; canvas.height = 310;
+        canvas.getContext('2d').drawImage(img, 0, 0, 240, 310);
+        if (typeof db !== 'undefined') db.ref('sorteo_activo/fotoPremio').set(canvas.toDataURL('image/jpeg', 0.85));
         alert("✅ ¡Imagen del premio cargada correctamente!");
       };
       img.src = e.target.result;
@@ -489,30 +497,46 @@
     lector.readAsDataURL(archivo);
   }
 
-
-  // Quitar imagen del centro
   function quitarFotoPremio() {
-    db.ref('sorteo_activo/fotoPremio').remove();
+    if (typeof db !== 'undefined') db.ref('sorteo_activo/fotoPremio').remove();
     document.getElementById('fotoPremioRuleta').src = "";
     alert("🗑️ Imagen del premio quitada.");
   }
 
-  // Aplicar horas y minutos personalizados
-   function aplicarTiempoSorteo() {
+  function adminIniciarSorteo() {
+    if (sorteoActivo) {
+      alert("🟢 El sorteo ya está activo y las inscripciones están abiertas.");
+      return;
+    }
     const horas = parseInt(document.getElementById('inputHorasSorteo').value) || 0;
     const minutos = parseInt(document.getElementById('inputMinutosSorteo').value) || 0;
     const totalMs = (horas * 60 * 60 * 1000) + (minutos * 60 * 1000);
-
     if (totalMs <= 0) {
-      alert("⚠️ Pon al menos 1 minuto o 1 hora.");
+      alert("⚠️ Configura al menos 1 minuto o 1 hora antes de iniciar el sorteo.");
       return;
     }
+    const nuevoFin = Date.now() + totalMs;
+    tiempoFinSorteo = nuevoFin;
+    sorteoYaGiro = false;
+    sorteoActivo = true;
+    document.getElementById('cajaGanadorSorteo').style.display = 'none';
+    if (typeof db !== 'undefined') {
+      db.ref('sorteo_activo/ganador').remove();
+      db.ref('sorteo_activo/tiempoFin').set(nuevoFin);
+      db.ref('sorteo_activo/activo').set(true);
+    }
+    alert(`🚀 ¡Sorteo iniciado! Inscripciones abiertas por ${horas}h ${minutos}min.`);
+  }
 
+  function aplicarTiempoSorteo() {
+    const horas = parseInt(document.getElementById('inputHorasSorteo').value) || 0;
+    const minutos = parseInt(document.getElementById('inputMinutosSorteo').value) || 0;
+    const totalMs = (horas * 60 * 60 * 1000) + (minutos * 60 * 1000);
+    if (totalMs <= 0) { alert("⚠️ Pon al menos 1 minuto o 1 hora."); return; }
     const nuevoFin = Date.now() + totalMs;
     tiempoFinSorteo = nuevoFin;
     sorteoYaGiro = false;
     document.getElementById('cajaGanadorSorteo').style.display = 'none';
-
     if (typeof db !== 'undefined') {
       db.ref('sorteo_activo/tiempoFin').set(nuevoFin);
       db.ref('sorteo_activo/ganador').remove();
@@ -520,20 +544,29 @@
     alert(`⏱️ ¡Temporizador actualizado a ${horas}h ${minutos}min!`);
   }
 
-
-  function adminGirarAhora() {
-    if (listaParticipantesSorteo.length === 0) {
-      alert("No hay jugadores inscritos todavía.");
-      return;
+   function adminGirarAhora() {
+    if (listaParticipantesSorteo.length === 0) { alert("No hay jugadores inscritos todavía."); return; }
+    sorteoYaGiro = false;
+    tiempoFinSorteo = Date.now();
+    document.getElementById('sorteoTimer').innerText = "00:00:00";
+    if (typeof db !== 'undefined') {
+      db.ref('sorteo_activo/ganador').remove();
+      db.ref('sorteo_activo/tiempoFin').set(tiempoFinSorteo);
     }
-    db.ref('sorteo_activo/tiempoFin').set(Date.now());
+    ejecutarGiroRuletaSorteo();
   }
 
   function adminReiniciarSorteo() {
-    if (confirm("¿Seguro que quieres borrar la lista de inscritos para iniciar un nuevo sorteo?")) {
-      db.ref('sorteo_activo/participantes').remove();
-      db.ref('sorteo_activo/ganador').remove();
-      db.ref('sorteo_activo/tiempoFin').set(Date.now() + (60 * 60 * 1000));
+    if (confirm("¿Seguro que quieres borrar la lista de inscritos y cerrar el sorteo?")) {
+      sorteoYaGiro = false;
+      sorteoActivo = false;
+      document.getElementById('cajaGanadorSorteo').style.display = 'none';
+      if (typeof db !== 'undefined') {
+        db.ref('sorteo_activo/activo').set(false);
+        db.ref('sorteo_activo/participantes').remove();
+        db.ref('sorteo_activo/ganador').remove();
+      }
+      alert("🧹 Lista limpia. El sorteo quedó cerrado hasta que pulses Iniciar Sorteo.");
     }
   }
 </script>
