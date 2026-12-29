@@ -208,7 +208,7 @@
       <div class="rank-list">
       </div>
 <!-- PANEL SOLO PARA EL CREADOR: CONEXIONES DIARIAS -->
-<div id="panelConexionesCreador" style="margin-top: 16px; padding: 14px; background: rgba(15, 23, 42, 0.9); border: 1px dashed #38bdf8; border-radius: 12px;">
+<div id="panelConexionesCreador" style="display: none; margin-top: 16px; padding: 14px; background: rgba(15, 23, 42, 0.9); border: 1px dashed #38bdf8; border-radius: 12px;">
   <div style="font-size: 13px; font-weight: bold; color: #38bdf8; margin-bottom: 8px; text-align: center;">
     👁️ REGISTRO DE CONEXIONES DIARIAS (SOLO CREADOR)
   </div>
@@ -589,18 +589,37 @@ sincronizarEstadoGiro(data);
     }
     if (btnCartaEnviada) btnCartaEnviada.style.display = 'none';
     
-    // Si no hay ganador en el sorteo actual, busca el último ganador fijo en Firebase para mantenerlo visible
-    if (typeof window.db !== 'undefined') {
-      window.db.ref('ultimo_ganador_fijo').once('value', (snap) => {
-        const ultimo = snap.val();
-        if (ultimo && ultimo.nombre) {
-          if (spanGanador) spanGanador.innerText = ultimo.nombre;
-          if (cajaGanador) cajaGanador.style.display = 'block';
-        } else if (cajaGanador) {
-          cajaGanador.style.display = 'none';
+     // Mantiene visible al ganador hasta que el Creador/Admin marque el premio como entregado
+  if (typeof window.db !== 'undefined') {
+    window.db.ref('ultimo_ganador_fijo').on('value', (snap) => {
+      const ultimo = snap.val();
+      if (ultimo && ultimo.nombre) {
+        if (spanGanador) spanGanador.innerText = ultimo.nombre;
+        if (cajaGanador) {
+          cajaGanador.style.display = 'block';
+          const esCreador = (typeof esModoCreador === 'function' && esModoCreador());
+          const esAdmin = (typeof currentUser !== 'undefined' && currentUser && (currentUser.rol === 'admin' || currentUser.isAdmin || currentUser.nombre?.toLowerCase() === 'rodrial'));
+          let btnEntrega = document.getElementById('btnEntregarPremioSorteo');
+          if ((esCreador || esAdmin) && !btnEntrega) {
+            btnEntrega = document.createElement('button');
+            btnEntrega.id = 'btnEntregarPremioSorteo';
+            btnEntrega.innerText = '✅ PREMIO ENTREGADO';
+            btnEntrega.style.cssText = 'display:block; margin:10px auto 0; padding:8px 14px; background:#22c55e; color:#052e16; font-weight:800; border:none; border-radius:8px; cursor:pointer;';
+            btnEntrega.onclick = () => {
+              if (confirm('¿Confirmas que ya entregaste el premio? Se quitará de aquí pero seguirá en el historial.')) {
+                window.db.ref('ultimo_ganador_fijo').remove();
+              }
+            };
+            cajaGanador.appendChild(btnEntrega);
+          } else if (!esCreador && !esAdmin && btnEntrega) {
+            btnEntrega.remove();
+          }
         }
-      });
-    }
+      } else if (cajaGanador) {
+        cajaGanador.style.display = 'none';
+      }
+    });
+  }
   }
 }
 
@@ -3647,11 +3666,13 @@ function registrarYMostrarConexiones() {
   // Revisa cada segundo si el usuario ya inició sesión (leyendo el botón de perfil arriba a la derecha)
   setInterval(() => {
     // Mostrar u ocultar panel según si es creador
-       const panel = document.getElementById('panelConexionesCreador');
+          const panel = document.getElementById('panelConexionesCreador');
     if (panel) {
-      panel.style.display = 'block';
+      const esCreador = (typeof esModoCreador === 'function' && esModoCreador());
+      const esAdmin = (typeof currentUser !== 'undefined' && currentUser && (currentUser.rol === 'admin' || currentUser.isAdmin || currentUser.nombre?.toLowerCase() === 'rodrial'));
+      panel.style.display = (esCreador || esAdmin) ? 'block' : 'none';
     }
-	
+
 
     // Buscar el botón superior de sesión (ej. donde dice "RODRIAL" en lugar de "ENTRAR")
        const btnPerfil = document.querySelector('.btn-login');
