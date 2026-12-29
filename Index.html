@@ -207,6 +207,11 @@
       <div class="table-head"><span># / ENTRENADOR</span><span>PUNTOS LP</span></div>
       <div class="rank-list">
       </div>
+      <div id="panelActividadRanking" style="display:none;margin:14px;padding:14px;background:rgba(15,23,42,.82);border:1px solid rgba(56,189,248,.35);border-radius:12px;text-align:left;">
+        <div style="font-size:13px;font-weight:900;color:#38bdf8;margin-bottom:6px;">📊 ACTIVIDAD DE JUGADORES</div>
+        <div style="font-size:10px;color:#94a3b8;margin-bottom:10px;">Ingresos registrados por sesión (actualizar la página no suma otra visita). Se muestra la actividad de hoy, de esta semana y el último ingreso.</div>
+        <div id="listaActividadRanking" style="font-size:11px;color:#cbd5e1;">Cargando actividad...</div>
+      </div>
     </div>
     <div id="view-torneos" class="section-view">
       <div class="tourney-card"><span class="badge-format">BO3 • ESTÁNDAR</span><h3 style="font-size:14px;margin-bottom:6px;">COPA RELÁMPAGO #14</h3><p style="font-size:12px;color:#8b949e;">Hoy • 20:00 (GMT-5) • 64/128 inscritos</p><button class="btn-primary" onclick="openModal()">INSCRIBIRSE GRATIS</button></div>
@@ -309,7 +314,13 @@
     <!-- NUEVO BOTÓN: Desbloquea la ruleta cuando envías la carta -->
     <button id="btnCartaEnviadaAdmin" onclick="adminConfirmarCartaEnviada()" style="display: none; width: 100%; margin-top: 8px; padding: 10px; font-size: 12px; font-weight: 900; background: #10b981; color: #052e16; border: none; border-radius: 8px; cursor: pointer; box-shadow: 0 0 12px rgba(16, 185, 129, 0.4);">
       ✅ LISTO (CARTA ENVIADA - DESBLOQUEAR)
-    </button> 
+    </button>
+
+    <div id="panelHistorialGanadores" style="margin-top:14px;padding:12px;background:rgba(15,23,42,.75);border:1px solid rgba(251,191,36,.35);border-radius:10px;">
+      <div style="font-size:12px;font-weight:900;color:#fbbf24;margin-bottom:8px;">🏆 HISTORIAL DE VICTORIAS EN SORTEOS</div>
+      <p style="font-size:10px;color:#94a3b8;margin:0 0 8px;">Solo visible para el organizador. Puedes eliminar un jugador de este historial sin borrar su cuenta, LP ni estadísticas.</p>
+      <div id="listaHistorialGanadores" style="font-size:11px;color:#cbd5e1;">Cargando historial...</div>
+    </div>
     </div>
   </div>
 </div>
@@ -333,7 +344,7 @@
         const data = snap.val() || {};
         sorteoActivo = Boolean(data.activo);
 sincronizarEstadoGiro(data);
-
+        if (data.ganador && data.giroId) registrarGanadorEnHistorial(data);
 
         const btnAdmin = document.getElementById('btnIniciarSorteoAdmin');
         if (btnAdmin) {
@@ -376,6 +387,84 @@ sincronizarEstadoGiro(data);
   conectarListenerSorteo();
   let sorteoBloqueado = false;
   let giroEjecutadoId = null;
+  let listenerHistorialGanadores = false;
+
+  function claveJugadorHistorial(nombre) {
+    return String(nombre || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+  }
+
+  function escaparTextoHistorial(valor) {
+    return String(valor == null ? '' : valor).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  async function registrarGanadorEnHistorial(data) {
+    if (!window.db || !data || !data.ganador || !data.giroId) return;
+    const userKey = data.ganadorUserKey || claveJugadorHistorial(data.ganador);
+    if (!userKey) return;
+    try {
+      const eliminado = await window.db.ref('historial_ganadores_eliminados/' + userKey + '/' + data.giroId).once('value');
+      if (eliminado.exists()) return;
+      await window.db.ref('historial_ganadores/' + userKey).transaction(actual => {
+        actual = actual || { nickname: data.ganador, victorias: 0, sorteos: {} };
+        actual.sorteos = actual.sorteos || {};
+        if (actual.sorteos[data.giroId]) return;
+        actual.sorteos[data.giroId] = { fecha: data.fechaResultado || Date.now() };
+        actual.nickname = data.ganador;
+        actual.victorias = Object.keys(actual.sorteos).length;
+        return actual;
+      });
+    } catch (e) {
+      console.error('No se pudo registrar la victoria del sorteo:', e);
+    }
+  }
+
+  function conectarHistorialGanadores() {
+    if (!window.db || listenerHistorialGanadores) {
+      if (!window.db) setTimeout(conectarHistorialGanadores, 300);
+      return;
+    }
+    listenerHistorialGanadores = true;
+    window.db.ref('historial_ganadores').on('value', snap => {
+      const contenedor = document.getElementById('listaHistorialGanadores');
+      if (!contenedor) return;
+      const registros = [];
+      snap.forEach(child => {
+        const dato = child.val() || {};
+        registros.push({ userKey: child.key, nickname: dato.nickname || child.key, victorias: Number(dato.victorias) || Object.keys(dato.sorteos || {}).length });
+      });
+      registros.sort((a,b) => b.victorias - a.victorias || a.nickname.localeCompare(b.nickname));
+      if (!registros.length) {
+        contenedor.innerHTML = '<div style="text-align:center;padding:10px;color:#94a3b8;">Todavía no hay ganadores registrados.</div>';
+        return;
+      }
+      contenedor.innerHTML = registros.map((r,i) => `
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.15);">
+          <span style="min-width:20px;color:#fbbf24;font-weight:900;">${i+1}.</span>
+          <strong style="flex:1;color:#fff;overflow-wrap:anywhere;">${escaparTextoHistorial(r.nickname)}</strong>
+          <span style="white-space:nowrap;color:#fbbf24;font-weight:800;">${r.victorias} ${r.victorias===1?'victoria':'victorias'}</span>
+          <button type="button" onclick="eliminarJugadorHistorial('${r.userKey}')" style="padding:5px 8px;background:#7f1d1d;color:#fff;border:0;border-radius:6px;font-size:10px;font-weight:800;cursor:pointer;">🗑️</button>
+        </div>`).join('');
+    });
+  }
+
+  async function eliminarJugadorHistorial(userKey) {
+    if (!window.db || !userKey) return;
+    if (!confirm('¿Eliminar a este jugador del historial de victorias? No se borrará su cuenta, LP ni estadísticas. Si vuelve a ganar otro sorteo, aparecerá nuevamente.')) return;
+    try {
+      const snap = await window.db.ref('historial_ganadores/' + userKey).once('value');
+      const dato = snap.val() || {};
+      const cambios = {};
+      Object.keys(dato.sorteos || {}).forEach(giroId => {
+        cambios['historial_ganadores_eliminados/' + userKey + '/' + giroId] = true;
+      });
+      cambios['historial_ganadores/' + userKey] = null;
+      await window.db.ref().update(cambios);
+    } catch (e) {
+      alert('No se pudo eliminar del historial: ' + (e.message || e));
+    }
+  }
+  window.eliminarJugadorHistorial = eliminarJugadorHistorial;
+  conectarHistorialGanadores();
 
   function dibujarRuleta() {
     const canvas = document.getElementById('ruletaCanvas');
@@ -525,6 +614,7 @@ sincronizarEstadoGiro(data);
         bloqueado: true,
         estado: 'girando',
         ganador: participantes[indiceGanador],
+        ganadorUserKey: String(participantes[indiceGanador]).toLowerCase().replace(/[^a-z0-9]/g, '_'),
         indiceGanador,
         participantesFinales: participantes,
         fechaResultado: Date.now(),
@@ -550,12 +640,12 @@ sincronizarEstadoGiro(data);
       }
       if (btnCartaEnviada) btnCartaEnviada.style.display = data.premioEntregado ? 'none' : 'block';
 
+      // El resultado guardado se muestra inmediatamente incluso después de actualizar.
+      if (spanGanador) spanGanador.innerText = data.ganador;
+      if (cajaGanador) cajaGanador.style.display = 'block';
       if (data.estado === 'girando' && data.giroId && giroEjecutadoId !== data.giroId) {
         giroEjecutadoId = data.giroId;
         animarRuletaHaciaGanador(data.indiceGanador, data.ganador);
-      } else {
-        if (spanGanador) spanGanador.innerText = data.ganador;
-        if (cajaGanador) cajaGanador.style.display = 'block';
       }
     } else {
       giroEjecutadoId = null;
@@ -591,6 +681,15 @@ sincronizarEstadoGiro(data);
       const cajaGanador = document.getElementById('cajaGanadorSorteo');
       if (spanGanador) spanGanador.innerText = ganador;
       if (cajaGanador) cajaGanador.style.display = 'block';
+
+      // Marca la animación como terminada en Firebase para que al actualizar
+      // la página no vuelva a girar la ruleta: solo se muestra el ganador guardado.
+      if (window.db) {
+        window.db.ref('sorteo_activo').transaction(actual => {
+          if (!actual || actual.giroId !== giroEjecutadoId || actual.estado !== 'girando') return;
+          return { ...actual, estado: 'resultado' };
+        });
+      }
     }, 6100);
   }
 
@@ -680,6 +779,10 @@ sincronizarEstadoGiro(data);
   }
 
   function aplicarTiempoSorteo() {
+    if (sorteoYaGiro) {
+      alert("🏆 Este sorteo ya tiene ganador. El resultado se conservará; inicia un nuevo sorteo cuando estés listo.");
+      return;
+    }
     if (sorteoBloqueado) {
       alert("🔒 Primero presiona '✅ LISTO (CARTA ENVIADA - DESBLOQUEAR)'.");
       return;
@@ -721,6 +824,10 @@ sincronizarEstadoGiro(data);
   }
 
   function adminReiniciarSorteo() {
+    if (sorteoYaGiro) {
+      alert("🏆 Ya hay un ganador. Su nombre debe permanecer visible. Para comenzar otro sorteo, usa INICIAR SORTEO después de confirmar la entrega.");
+      return;
+    }
     if (confirm("¿Seguro que quieres borrar la lista de inscritos y cerrar el sorteo?")) {
       sorteoYaGiro = false;
       sorteoActivo = false;
@@ -805,6 +912,58 @@ sincronizarEstadoGiro(data);
       let isAdmin = sessionStorage.getItem('poklatino_admin') === 'true';
       let listaCompleta = [], filtroNombre = "", filtroPais = "ALL", torneosData = {}, mazosData = {};
 
+      // Registro de actividad: una visita por sesión y jugador; recargar la página no suma otra.
+      function fechaLocalClave(d) {
+        const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
+        return `${y}-${m}-${day}`;
+      }
+      function semanaLocalClave(d) {
+        const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+        const dia=(x.getDay()+6)%7; x.setDate(x.getDate()-dia);
+        return fechaLocalClave(x);
+      }
+      function registrarIngresoJugador(jugador) {
+        if (!jugador || !jugador.userKey) return;
+        const sessionKeyName='poklatino_visit_session_'+jugador.userKey;
+        let sessionKey=sessionStorage.getItem(sessionKeyName);
+        if (!sessionKey) {
+          sessionKey='v_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+          sessionStorage.setItem(sessionKeyName,sessionKey);
+        }
+        const ahora=new Date();
+        const registro={nickname:jugador.nickname||jugador.userKey, fecha:fechaLocalClave(ahora), semana:semanaLocalClave(ahora), timestamp:Date.now()};
+        db.ref('actividad_ingresos/'+jugador.userKey+'/'+sessionKey).transaction(actual => actual || registro);
+      }
+      function pintarActividadRanking(datos) {
+        const cont=document.getElementById('listaActividadRanking'); if(!cont) return;
+        const hoy=fechaLocalClave(new Date()), semana=semanaLocalClave(new Date()), ahora=Date.now();
+        const filas=Object.entries(datos||{}).map(([key,registros])=>{
+          const lista=Object.values(registros||{});
+          const hoyCount=lista.filter(x=>x && x.fecha===hoy).length;
+          const semanaCount=lista.filter(x=>x && x.semana===semana).length;
+          const ultimo=lista.reduce((m,x)=>Math.max(m,Number(x&&x.timestamp)||0),0);
+          const nick=(lista.slice().sort((a,b)=>(b.timestamp||0)-(a.timestamp||0))[0]||{}).nickname || (listaCompleta.find(j=>j.userKey===key)||{}).nickname || key;
+          return {key,nick,hoyCount,semanaCount,ultimo,inactivo:!ultimo || ahora-ultimo>7*24*60*60*1000};
+        }).sort((a,b)=>b.semanaCount-a.semanaCount || b.ultimo-a.ultimo);
+        if(!filas.length){cont.innerHTML='<div style="padding:8px;color:#94a3b8;text-align:center;">Todavía no hay ingresos registrados.</div>';return;}
+        cont.innerHTML=filas.map(f=>`<div style="display:grid;grid-template-columns:minmax(80px,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.14);">
+          <div style="min-width:0;"><strong style="color:#fff;overflow-wrap:anywhere;">${String(f.nick).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</strong><div style="font-size:9px;color:${f.inactivo?'#f87171':'#34d399'};">${f.inactivo?'⚠️ Sin actividad hace más de 7 días':'🟢 Activo recientemente'}</div></div>
+          <div style="text-align:center;"><b style="color:#fbbf24;">${f.hoyCount}</b><div style="font-size:9px;color:#94a3b8;">HOY</div></div>
+          <div style="text-align:center;"><b style="color:#38bdf8;">${f.semanaCount}</b><div style="font-size:9px;color:#94a3b8;">SEMANA</div></div>
+          <div style="grid-column:1/-1;font-size:9px;color:#94a3b8;">Último ingreso: ${f.ultimo?new Date(f.ultimo).toLocaleString():'Sin registro'}</div>
+        </div>`).join('');
+      }
+      let listenerActividadRanking=false;
+      function conectarActividadRanking(){
+        if(listenerActividadRanking)return; listenerActividadRanking=true;
+        db.ref('actividad_ingresos').on('value',snap=>pintarActividadRanking(snap.val()||{}));
+      }
+      conectarActividadRanking();
+      function actualizarPanelActividadAdmin(){
+        const panel=document.getElementById('panelActividadRanking'); if(panel) panel.style.display=isAdmin?'block':'none';
+      }
+      registrarIngresoJugador(currentUser);
+
       document.querySelector('.pill-gold').style.cursor = 'pointer';
       document.querySelector('.pill-gold').onclick = () => activarModoCreador();
 
@@ -817,6 +976,7 @@ sincronizarEstadoGiro(data);
           sessionStorage.removeItem('poklatino_admin');
         }
         actualizarPerfilUI();
+        actualizarPanelActividadAdmin();
         renderTorneos();
         renderMazos();
         if (typeof renderPremios === 'function') renderPremios();
@@ -884,6 +1044,7 @@ sincronizarEstadoGiro(data);
           localStorage.setItem(deviceKey, userKey);
           currentUser = pData;
           localStorage.setItem('poklatino_user', JSON.stringify(pData));
+          registrarIngresoJugador(pData);
           document.getElementById('loginModal').style.display = 'none';
           actualizarPerfilUI();
           dibujarRanking();
@@ -946,7 +1107,7 @@ window.jugadoresPublicosCache[jug.nickname || nombre] = jug;
         listaCompleta = [];
         if (s.exists()) { s.forEach(c => { listaCompleta.push(c.val()); }); listaCompleta.sort((a, b) => (b.lp || 0) - (a.lp || 0)); }
         if (currentUser) { const act = listaCompleta.find(p => p.userKey === currentUser.userKey); if (act) { currentUser = act; localStorage.setItem('poklatino_user', JSON.stringify(act)); } }
-        dibujarRanking(); actualizarPerfilUI();
+        dibujarRanking(); actualizarPerfilUI(); actualizarPanelActividadAdmin();
       });
       db.ref('ligas').on('value', (s) => { torneosData = s.val() || {}; renderTorneos(); });
       db.ref('mazos_tier').on('value', (s) => { mazosData = s.val() || {}; renderMazos(); });
