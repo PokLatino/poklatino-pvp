@@ -3722,6 +3722,126 @@ function registrarYMostrarConexiones() {
 iniciarHistorialGanadores();
 registrarYMostrarConexiones();
 
+// --- SISTEMA DE BANNERS DESDE GALERÍA (SOLO CREADOR) ---
+function iniciarBannersJugadores() {
+  if (typeof window.db === 'undefined') {
+    setTimeout(iniciarBannersJugadores, 500);
+    return;
+  }
+
+  let bannersCache = {};
+
+  // 1. Escuchar banners guardados en Firebase
+  window.db.ref('banners_jugadores').on('value', (snap) => {
+    bannersCache = snap.val() || {};
+    aplicarBannersEnPantalla();
+  });
+
+  // 2. Mostrar el banner en el Ranking y en el Perfil
+  function aplicarBannersEnPantalla() {
+    document.querySelectorAll('.rank-card').forEach(fila => {
+      const elNombre = fila.querySelector('.player-name');
+      const nombreJugador = elNombre ? elNombre.textContent.trim().toLowerCase() : '';
+      let imgEncontrada = null;
+
+      for (const [nombre, imgData] of Object.entries(bannersCache)) {
+        if (imgData && nombreJugador === nombre.toLowerCase()) {
+          imgEncontrada = imgData;
+          break;
+        }
+      }
+
+      if (imgEncontrada) {
+        fila.style.backgroundImage = `linear-gradient(90deg, rgba(10,12,18,0.80) 0%, rgba(10,12,18,0.20) 100%), url('${imgEncontrada}')`;
+        fila.style.backgroundSize = 'cover';
+        fila.style.backgroundPosition = 'center right';
+        fila.style.border = '1px solid rgba(250, 204, 21, 0.55)';
+      } else {
+        fila.style.backgroundImage = '';
+        fila.style.border = '';
+      }
+    });
+
+    const vistaPerfil = document.getElementById('view-perfil');
+    if (vistaPerfil) {
+      const textoPerfil = vistaPerfil.innerText || '';
+      let imgPerfil = null;
+      for (const [nombre, imgData] of Object.entries(bannersCache)) {
+        if (imgData && textoPerfil.toLowerCase().includes(nombre.toLowerCase())) {
+          imgPerfil = imgData;
+          break;
+        }
+      }
+      const cabeceraPerfil = vistaPerfil.querySelector('div');
+      if (cabeceraPerfil && imgPerfil) {
+        cabeceraPerfil.style.backgroundImage = `linear-gradient(90deg, rgba(10,12,18,0.8) 0%, rgba(10,12,18,0.25) 100%), url('${imgPerfil}')`;
+        cabeceraPerfil.style.backgroundSize = 'cover';
+        cabeceraPerfil.style.backgroundPosition = 'center right';
+      }
+    }
+  }
+
+  setInterval(aplicarBannersEnPantalla, 1000);
+
+  // 3. Botón de galería dentro de tu Panel de Creador
+  setInterval(() => {
+    const panelCreador = document.getElementById('panelConexionesCreador');
+    if (!panelCreador || document.getElementById('boxAsignarBanner')) return;
+
+    const box = document.createElement('div');
+    box.id = 'boxAsignarBanner';
+    box.style.cssText = 'margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(56,189,248,0.4);';
+    box.innerHTML = `
+      <div style="font-size:12px; font-weight:800; color:#facc15; margin-bottom:8px;">🖼️ PONER BANNER A JUGADOR (GALERÍA)</div>
+      <input id="inputJugadorBanner" type="text" placeholder="Nombre exacto del jugador (ej. RODRIAL)" style="width:100%; padding:8px; margin-bottom:6px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#fff; font-size:12px;">
+      <input id="inputFileBanner" type="file" accept="image/*" style="width:100%; margin-bottom:8px; color:#cbd5e1; font-size:12px;">
+      <div style="display:flex; gap:6px;">
+        <button onclick="subirBannerDesdeGaleria()" style="flex:1; padding:8px; background:#eab308; color:#000; font-weight:800; border:none; border-radius:6px; cursor:pointer; font-size:12px;">💾 GUARDAR BANNER</button>
+        <button onclick="quitarBannerJugador()" style="padding:8px 12px; background:#ef4444; color:#fff; font-weight:800; border:none; border-radius:6px; cursor:pointer; font-size:12px;">🗑️ QUITAR</button>
+      </div>
+    `;
+    panelCreador.appendChild(box);
+  }, 1000);
+}
+
+function subirBannerDesdeGaleria() {
+  const nombre = document.getElementById('inputJugadorBanner')?.value.trim();
+  const archivo = document.getElementById('inputFileBanner')?.files[0];
+  if (!nombre || !archivo) return alert('Escribe el nombre del jugador y selecciona una imagen de tu galería.');
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      // Optimiza el tamaño automáticamente para que cargue rápido en Firebase
+      const canvas = document.createElement('canvas');
+      const maxW = 700;
+      const scale = Math.min(1, maxW / img.width);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+      const clave = nombre.replace(/[.#$\[\]\/]/g, '_');
+      window.db.ref('banners_jugadores/' + clave).set(dataUrl);
+      alert(`Banner aplicado a ${nombre}`);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(archivo);
+}
+
+function quitarBannerJugador() {
+  const nombre = document.getElementById('inputJugadorBanner')?.value.trim();
+  if (!nombre) return alert('Escribe el nombre del jugador para quitarle su banner.');
+  const clave = nombre.replace(/[.#$\[\]\/]/g, '_');
+  window.db.ref('banners_jugadores/' + clave).remove();
+  alert(`Banner eliminado de ${nombre}`);
+}
+
+iniciarBannersJugadores();
+
+
 </script>
 
 
