@@ -296,6 +296,20 @@
           🗑️ Limpiar Lista
         </button>
       </div>
+    <!-- 3. Botones de acción rápida -->
+    <div style="display: flex; gap: 6px; justify-content: center;">
+      <button id="btnGirarYaAdmin" onclick="adminGirarAhora()" style="flex: 1; padding: 8px; font-size: 11px; font-weight: bold; background: #1e293b; color: #fbbf24; border: 1px solid #fbbf24; border-radius: 8px; cursor: pointer;">
+        ⚡ Girar Ya
+      </button>
+      <button onclick="adminReiniciarSorteo()" style="flex: 1; padding: 8px; font-size: 11px; font-weight: bold; background: #1e293b; color: #f87171; border: 1px solid #f87171; border-radius: 8px; cursor: pointer;">
+        🗑️ Limpiar Lista
+      </button>
+    </div>
+
+    <!-- NUEVO BOTÓN: Desbloquea la ruleta cuando envías la carta -->
+    <button id="btnCartaEnviadaAdmin" onclick="adminConfirmarCartaEnviada()" style="display: none; width: 100%; margin-top: 8px; padding: 10px; font-size: 12px; font-weight: 900; background: #10b981; color: #052e16; border: none; border-radius: 8px; cursor: pointer; box-shadow: 0 0 12px rgba(16, 185, 129, 0.4);">
+      ✅ LISTO (CARTA ENVIADA - DESBLOQUEAR)
+    </button> 
     </div>
   </div>
 </div>
@@ -312,6 +326,8 @@
       db.ref('sorteo_activo').on('value', (snap) => {
         const data = snap.val() || {};
         sorteoActivo = Boolean(data.activo);
+sincronizarEstadoGiro(data);
+
 
         const btnAdmin = document.getElementById('btnIniciarSorteoAdmin');
         if (btnAdmin) {
@@ -331,25 +347,29 @@
         if (data.fotoPremio) document.getElementById('fotoPremioRuleta').src = data.fotoPremio;
         if (data.tiempoFin) tiempoFinSorteo = data.tiempoFin;
 
-        listaParticipantesSorteo = data.participantes
-          ? Object.values(data.participantes)
+        const fuenteParticipantes = (data.ganador && Array.isArray(data.participantesFinales))
+          ? data.participantesFinales
+          : (data.participantes ? Object.values(data.participantes) : []);
+        listaParticipantesSorteo = fuenteParticipantes
+          ? (Array.isArray(fuenteParticipantes) ? fuenteParticipantes : fuenteParticipantes)
               .map(p => (typeof p === 'object' && p !== null) ? (p.nickname || p.nombre || p.name || "") : String(p || ""))
               .map(s => s.trim())
               .filter(s => s !== "" && s !== "[object Object]")
           : [];
         dibujarRuleta();
 
-        if (data.ganador) {
-          sorteoYaGiro = true;
-          document.getElementById('nombreGanadorSorteo').innerText = data.ganador;
-          document.getElementById('cajaGanadorSorteo').style.display = 'block';
-        } else {
-          sorteoYaGiro = false;
-          document.getElementById('cajaGanadorSorteo').style.display = 'none';
+        // Si el tiempo terminó mientras nadie tenía la página abierta,
+        // el primer visitante que vuelva ejecutará el cierre mediante transacción.
+        if (data.activo === true && Number(data.tiempoFin) <= Date.now() && !data.ganador) {
+          iniciarGiroUnicoEnFirebase();
         }
+
+        
       });
     }
   }, 1200);
+  let sorteoBloqueado = false;
+  let giroEjecutadoId = null;
 
   function dibujarRuleta() {
     const canvas = document.getElementById('ruletaCanvas');
@@ -394,12 +414,12 @@
   }
 
   function inscribirmeEnRuleta() {
-    if (!sorteoActivo) {
-      alert("⏳ El sorteo aún no ha iniciado. Espera a que el organizador abra las inscripciones.");
+    if (sorteoBloqueado || sorteoYaGiro) {
+      alert("🔒 El sorteo está bloqueado esperando entrega de premio. Espera al próximo sorteo.");
       return;
     }
-    if (sorteoYaGiro) {
-      alert("🔒 Este sorteo ya finalizó. Espera al próximo sorteo.");
+    if (!sorteoActivo) {
+      alert("⏳ El sorteo aún no ha iniciado. Espera a que el organizador abra las inscripciones.");
       return;
     }
     let nickUsuario = "";
@@ -421,54 +441,164 @@
       return;
     }
     const claveSegura = nickUsuario.replace(/[.#$\[\]\/]/g, "_");
-    db.ref('sorteo_activo/participantes/' + claveSegura).set(nickUsuario)
-      .then(() => alert(`🎉 ¡Te inscribiste con éxito, ${nickUsuario}! Mira tu nombre en la ruleta.`));
+    // La inscripción y el cierre compiten sobre el mismo registro: una vez vencido,
+    // ninguna inscripción nueva puede entrar después del resultado.
+    db.ref('sorteo_activo').transaction(actual => {
+      if (!actual || actual.activo !== true || actual.bloqueado === true || actual.ganador) return;
+      if (!Number.isFinite(Number(actual.tiempoFin)) || Number(actual.tiempoFin) <= Date.now()) return;
+      const participantes = { ...(actual.participantes || {}) };
+      const yaExiste = Object.values(participantes).some(p => {
+        const nombre = (typeof p === 'object' && p !== null) ? (p.nickname || p.nombre || p.name || '') : String(p || '');
+        return String(nombre).trim().toLowerCase() === nickUsuario.trim().toLowerCase();
+      });
+      if (yaExiste) return;
+      participantes[claveSegura] = nickUsuario;
+      return { ...actual, participantes };
+    }).then(resultado => {
+      if (resultado.committed) alert(`🎉 ¡Te inscribiste con éxito, ${nickUsuario}! Mira tu nombre en la ruleta.`);
+      else alert("⏰ Las inscripciones ya cerraron o ya estabas inscrito. Actualiza la página para ver el resultado.");
+    }).catch(error => alert("No se pudo completar la inscripción: " + error.message));
   }
 
   setInterval(() => {
     const timerEl = document.getElementById('sorteoTimer');
     if (!timerEl) return;
+
+    if (sorteoBloqueado) {
+      timerEl.innerText = "SORTEO FINALIZADO";
+      return;
+    }
     if (!sorteoActivo) {
       timerEl.innerText = "ESPERANDO INICIO";
       return;
     }
     if (!tiempoFinSorteo) return;
+
     const restante = tiempoFinSorteo - Date.now();
     if (restante <= 0) {
       timerEl.innerText = "00:00:00";
-      if (!sorteoYaGiro && listaParticipantesSorteo.length > 0) ejecutarGiroRuletaSorteo();
+      if (!sorteoYaGiro) iniciarGiroUnicoEnFirebase();
       return;
     }
+
     const h = Math.floor(restante / 3600000);
     const m = Math.floor((restante % 3600000) / 60000);
     const s = Math.floor((restante % 60000) / 1000);
     timerEl.innerText = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }, 1000);
 
-  function ejecutarGiroRuletaSorteo() {
-    if (sorteoYaGiro || listaParticipantesSorteo.length === 0) return;
-    sorteoYaGiro = true;
-    const vueltas = 360 * 6;
-    const extra = Math.floor(Math.random() * 360);
-    anguloRuleta += vueltas + extra;
+  // El navegador que detecte el vencimiento intenta cerrar el sorteo.
+  // La transacción de Firebase hace que solo un ganador pueda quedar guardado,
+  // aunque varios jugadores entren o lleguen a cero al mismo tiempo.
+  function iniciarGiroUnicoEnFirebase() {
+    if (sorteoYaGiro || typeof db === 'undefined') return;
+
+    db.ref('sorteo_activo').transaction(actual => {
+      if (!actual || actual.activo !== true || actual.ganador || actual.bloqueado === true) return;
+      if (!Number.isFinite(Number(actual.tiempoFin)) || Number(actual.tiempoFin) > Date.now()) return;
+
+      const participantes = [...new Set(Object.values(actual.participantes || {})
+        .map(p => (typeof p === 'object' && p !== null) ? (p.nickname || p.nombre || p.name || '') : String(p || ''))
+        .map(nombre => String(nombre).trim())
+        .filter(nombre => nombre && nombre !== '[object Object]'))];
+
+      if (participantes.length === 0) {
+        return {
+          ...actual,
+          activo: false,
+          bloqueado: false,
+          estado: 'sin_participantes',
+          fechaCierre: Date.now()
+        };
+      }
+
+      const indiceGanador = Math.floor(Math.random() * participantes.length);
+      return {
+        ...actual,
+        activo: false,
+        bloqueado: true,
+        estado: 'girando',
+        ganador: participantes[indiceGanador],
+        indiceGanador,
+        participantesFinales: participantes,
+        fechaResultado: Date.now(),
+        giroId: `${Date.now()}-${Math.floor(Math.random() * 1000000000)}`
+      };
+    }).catch(error => console.error('No se pudo finalizar el sorteo:', error));
+  }
+
+  function sincronizarEstadoGiro(data) {
+    const btnCartaEnviada = document.getElementById('btnCartaEnviadaAdmin');
+    const btnGirarYa = document.getElementById('btnGirarYaAdmin');
+    const cajaGanador = document.getElementById('cajaGanadorSorteo');
+    const spanGanador = document.getElementById('nombreGanadorSorteo');
+
+    sorteoBloqueado = Boolean(data.bloqueado);
+    sorteoYaGiro = Boolean(data.ganador);
+
+    if (data.ganador) {
+      if (btnGirarYa) {
+        btnGirarYa.disabled = true;
+        btnGirarYa.style.opacity = '0.4';
+        btnGirarYa.innerText = data.premioEntregado ? '🏆 PREMIO ENTREGADO' : '🔒 Esperando envío...';
+      }
+      if (btnCartaEnviada) btnCartaEnviada.style.display = data.premioEntregado ? 'none' : 'block';
+
+      if (data.estado === 'girando' && data.giroId && giroEjecutadoId !== data.giroId) {
+        giroEjecutadoId = data.giroId;
+        animarRuletaHaciaGanador(data.indiceGanador, data.ganador);
+      } else {
+        if (spanGanador) spanGanador.innerText = data.ganador;
+        if (cajaGanador) cajaGanador.style.display = 'block';
+      }
+    } else {
+      giroEjecutadoId = null;
+      if (btnGirarYa) {
+        btnGirarYa.disabled = false;
+        btnGirarYa.style.opacity = '1';
+        btnGirarYa.innerText = '⚡ Girar Ya';
+      }
+      if (btnCartaEnviada) btnCartaEnviada.style.display = 'none';
+      if (cajaGanador) cajaGanador.style.display = 'none';
+    }
+  }
+
+  function animarRuletaHaciaGanador(indiceGanador, ganador) {
+    const total = listaParticipantesSorteo.length;
+    if (total === 0) return;
+
+    const tamanoSector = 360 / total;
+    const centroSector = (indiceGanador * tamanoSector) + (tamanoSector / 2);
+    const destinoGrados = (270 - centroSector + 360) % 360;
+
+    const baseActual = anguloRuleta - (anguloRuleta % 360);
+    anguloRuleta = baseActual + (360 * 6) + destinoGrados;
+
     const canvas = document.getElementById('ruletaCanvas');
     if (canvas) {
       canvas.style.transition = 'transform 6s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
       canvas.style.transform = `rotate(${anguloRuleta}deg)`;
     }
+
     setTimeout(() => {
-      const gradosReales = anguloRuleta % 360;
-      const anguloFlecha = (270 - gradosReales + 360) % 360;
-      const tamanoSector = 360 / listaParticipantesSorteo.length;
-      const indiceGanador = Math.floor(anguloFlecha / tamanoSector);
-      const ganador = listaParticipantesSorteo[indiceGanador];
-      document.getElementById('nombreGanadorSorteo').innerText = ganador;
-      document.getElementById('cajaGanadorSorteo').style.display = 'block';
-      if (typeof db !== 'undefined') {
-        db.ref('sorteo_activo/ganador').set(ganador);
-        db.ref('sorteo_activo/activo').set(false);
-      }
+      const spanGanador = document.getElementById('nombreGanadorSorteo');
+      const cajaGanador = document.getElementById('cajaGanadorSorteo');
+      if (spanGanador) spanGanador.innerText = ganador;
+      if (cajaGanador) cajaGanador.style.display = 'block';
     }, 6100);
+  }
+
+  function adminConfirmarCartaEnviada() {
+    if (!confirm('¿Confirmas que ya entregaste el premio? El ganador seguirá visible hasta que abras el siguiente sorteo.')) return;
+    if (typeof db !== 'undefined') {
+      db.ref('sorteo_activo').update({
+        estado: 'premio_entregado',
+        premioEntregado: true,
+        bloqueado: false,
+        activo: false
+      });
+    }
+    alert("✅ Premio confirmado. El ganador seguirá visible hasta que abras el siguiente sorteo.");
   }
 
   setInterval(() => {
@@ -504,6 +634,10 @@
   }
 
   function adminIniciarSorteo() {
+    if (sorteoBloqueado) {
+      alert("🔒 Primero presiona '✅ LISTO (CARTA ENVIADA - DESBLOQUEAR)' antes de iniciar otro sorteo.");
+      return;
+    }
     if (sorteoActivo) {
       alert("🟢 El sorteo ya está activo y las inscripciones están abiertas.");
       return;
@@ -521,14 +655,29 @@
     sorteoActivo = true;
     document.getElementById('cajaGanadorSorteo').style.display = 'none';
     if (typeof db !== 'undefined') {
-      db.ref('sorteo_activo/ganador').remove();
-      db.ref('sorteo_activo/tiempoFin').set(nuevoFin);
-      db.ref('sorteo_activo/activo').set(true);
+      db.ref('sorteo_activo').update({
+        ganador: null,
+        indiceGanador: null,
+        giroId: null,
+        participantes: null,
+        participantesFinales: null,
+        fechaResultado: null,
+        fechaCierre: null,
+        premioEntregado: false,
+        bloqueado: false,
+        estado: 'abierto',
+        tiempoFin: nuevoFin,
+        activo: true
+      });
     }
     alert(`🚀 ¡Sorteo iniciado! Inscripciones abiertas por ${horas}h ${minutos}min.`);
   }
 
   function aplicarTiempoSorteo() {
+    if (sorteoBloqueado) {
+      alert("🔒 Primero presiona '✅ LISTO (CARTA ENVIADA - DESBLOQUEAR)'.");
+      return;
+    }
     const horas = parseInt(document.getElementById('inputHorasSorteo').value) || 0;
     const minutos = parseInt(document.getElementById('inputMinutosSorteo').value) || 0;
     const totalMs = (horas * 60 * 60 * 1000) + (minutos * 60 * 1000);
@@ -538,38 +687,56 @@
     sorteoYaGiro = false;
     document.getElementById('cajaGanadorSorteo').style.display = 'none';
     if (typeof db !== 'undefined') {
-      db.ref('sorteo_activo/tiempoFin').set(nuevoFin);
-      db.ref('sorteo_activo/ganador').remove();
+      db.ref('sorteo_activo').update({
+        tiempoFin: nuevoFin,
+        ganador: null,
+        indiceGanador: null,
+        giroId: null,
+        bloqueado: false
+      });
     }
     alert(`⏱️ ¡Temporizador actualizado a ${horas}h ${minutos}min!`);
   }
 
-   function adminGirarAhora() {
-    if (listaParticipantesSorteo.length === 0) { alert("No hay jugadores inscritos todavía."); return; }
-    sorteoYaGiro = false;
+  function adminGirarAhora() {
+    if (sorteoBloqueado || sorteoYaGiro) {
+      alert("🔒 Este sorteo ya tiene ganador. Confirma la entrega y abre un nuevo sorteo cuando quieras.");
+      return;
+    }
+    if (listaParticipantesSorteo.length === 0) {
+      alert("No hay jugadores inscritos todavía.");
+      return;
+    }
     tiempoFinSorteo = Date.now();
     document.getElementById('sorteoTimer').innerText = "00:00:00";
     if (typeof db !== 'undefined') {
-      db.ref('sorteo_activo/ganador').remove();
-      db.ref('sorteo_activo/tiempoFin').set(tiempoFinSorteo);
+      db.ref('sorteo_activo/tiempoFin').set(tiempoFinSorteo).then(() => iniciarGiroUnicoEnFirebase());
     }
-    ejecutarGiroRuletaSorteo();
   }
 
   function adminReiniciarSorteo() {
     if (confirm("¿Seguro que quieres borrar la lista de inscritos y cerrar el sorteo?")) {
       sorteoYaGiro = false;
       sorteoActivo = false;
+      sorteoBloqueado = false;
+      giroEjecutadoId = null;
       document.getElementById('cajaGanadorSorteo').style.display = 'none';
       if (typeof db !== 'undefined') {
-        db.ref('sorteo_activo/activo').set(false);
-        db.ref('sorteo_activo/participantes').remove();
-        db.ref('sorteo_activo/ganador').remove();
+        db.ref('sorteo_activo').update({
+          activo: false,
+          bloqueado: false,
+          estado: 'esperando',
+          participantes: null,
+          ganador: null,
+          indiceGanador: null,
+          giroId: null
+        });
       }
-      alert("🧹 Lista limpia. El sorteo quedó cerrado hasta que pulses Iniciar Sorteo.");
+      alert("🧹 Lista limpia. El sorteo quedó cerrado y desbloqueado.");
     }
   }
 </script>
+
 
   <footer class="site-footer">
       <div class="footer-brand">POK<span style="color:#ff1e56;">LATINO</span> PVP</div>
@@ -680,14 +847,43 @@
         <button class="btn-primary" id="btnSaveFirebase">GUARDAR Y ENTRAR</button>
       `;
 
-            document.getElementById('btnSaveFirebase').onclick = function() {
+            document.getElementById('btnSaveFirebase').onclick = async function() {
         const nickname = document.getElementById('fbNick').value.trim(), country = document.getElementById('fbCountry').value, tcgId = document.getElementById('fbId').value.trim(), deck = 'Sin definir';
         if (!nickname || !tcgId) return alert("Completa todos los campos.");
-        const userKey = nickname.toLowerCase().replace(/[^a-z0-9]/g, '_'), playerRef = db.ref('jugadores/' + userKey);
-        playerRef.once('value').then((snap) => {
-          const pData = snap.exists() ? Object.assign({}, snap.val(), { country, tcgId }) : { userKey, nickname, country, tcgId, deck, lp: 0, wr: '0% WR', matches: 0, streak: 0 };
-          playerRef.set(pData).then(() => { currentUser = pData; localStorage.setItem('poklatino_user', JSON.stringify(pData)); document.getElementById('loginModal').style.display = 'none'; actualizarPerfilUI(); dibujarRanking(); });
-        });
+        const userKey = nickname.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        const playerRef = db.ref('jugadores/' + userKey);
+        const deviceKey = 'poklatino_device_owner';
+        const deviceOwner = localStorage.getItem(deviceKey);
+        const normalizedId = tcgId.replace(/\s+/g, '').toLowerCase();
+        if (deviceOwner && deviceOwner !== userKey) {
+          return alert('🔒 Este dispositivo ya tiene una cuenta vinculada. No puedes registrar otra cuenta aquí.');
+        }
+        try {
+          const allPlayersSnap = await db.ref('jugadores').once('value');
+          let duplicateId = false;
+          allPlayersSnap.forEach(child => {
+            const player = child.val() || {};
+            const savedId = String(player.tcgId || '').replace(/\s+/g, '').toLowerCase();
+            if (savedId && savedId === normalizedId && child.key !== userKey) duplicateId = true;
+          });
+          if (duplicateId) return alert('⛔ Ese ID TCG ya está registrado en otra cuenta de POKLATINO.');
+          const snap = await playerRef.once('value');
+          if (snap.exists() && String((snap.val() || {}).tcgId || '').replace(/\s+/g, '').toLowerCase() !== normalizedId) {
+            return alert('⛔ Ese nickname ya pertenece a una cuenta registrada con otro ID TCG.');
+          }
+          const pData = snap.exists()
+            ? Object.assign({}, snap.val(), { country, tcgId })
+            : { userKey, nickname, country, tcgId, deck, lp: 0, wr: '0% WR', matches: 0, streak: 0 };
+          await playerRef.set(pData);
+          localStorage.setItem(deviceKey, userKey);
+          currentUser = pData;
+          localStorage.setItem('poklatino_user', JSON.stringify(pData));
+          document.getElementById('loginModal').style.display = 'none';
+          actualizarPerfilUI();
+          dibujarRanking();
+        } catch (err) {
+          alert('No se pudo registrar la cuenta: ' + (err.message || err));
+        }
       };
 
 
