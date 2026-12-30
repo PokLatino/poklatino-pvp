@@ -169,6 +169,13 @@
 </head>
 
 <body>
+<div id="pokSplashLoader" style="position:fixed;inset:0;z-index:9999999;background:#0a0c12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity 0.35s ease;">
+  <div style="font-family:system-ui,sans-serif;font-size:22px;font-weight:900;letter-spacing:2px;color:#fff;">POK<span style="color:#ff1e56;">LATINO</span> PVP</div>
+  <div style="width:34px;height:34px;border:3px solid rgba(255,255,255,0.12);border-top-color:#fbbf24;border-radius:50%;animation:pokSpin 0.7s linear infinite;"></div>
+  <style>@keyframes pokSpin{to{transform:rotate(360deg)}}</style>
+</div>
+<script>setTimeout(()=>{const s=document.getElementById('pokSplashLoader');if(s){s.style.opacity='0';setTimeout(()=>s.remove(),380);}},1800);</script>
+	
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">POK<span class="pink">LATINO</span> PVP</div>
@@ -202,7 +209,7 @@
       </div>
       <div class="rules-bar" onclick="this.classList.toggle('open')">
         <div class="rules-header"><span class="rules-title">📜 SISTEMA DE PUNTUACIÓN LP Y REGLAS</span><span class="rules-link">VER MÁS ▾</span></div>
-        <div class="rules-body">• Victoria en torneo oficial: +30 LP.<br>• Top 8 en eventos semanales: +50 LP adicionales.<br>• Los 16 mejores clasifican a la Gran Final de Temporada.</div>
+      <div class="rules-body">• Victoria en torneo oficial: +100 LP.<br>• Top 3 del mes: +50 LP adicionales.</div>
       </div>
       <div class="table-head"><span># / ENTRENADOR</span><span>PUNTOS LP</span></div>
       <div class="rank-list">
@@ -1261,131 +1268,335 @@ window.jugadoresPublicosCache[jug.nickname || nombre] = jug;
         }
       };
 
+window.agregarCartaAlMazo = function(idx) {
+  const carta = resultadosBusqueda[idx];
+  if (!carta) return;
+  if (carritoCartas.length >= 500) return alert("⚠️ El álbum ya tiene el máximo de 500 cartas.");
+  carritoCartas.push({ name: carta.name, nombre: carta.name, img: carta.image, tengo: false });
+  actualizarVistaCarrito();
+};
 
-            window.agregarCartaAlMazo = function(idx) {
-        const carta = resultadosBusqueda[idx];
-        if (!carta) return;
-        if (carritoCartas.length >= 20) return alert("⚠️ El mazo ya tiene el máximo de 20 cartas.");
-        const copias = carritoCartas.filter(x => x.name.toLowerCase() === carta.name.toLowerCase()).length;
-        if (copias >= 2) return alert("⚠️ Máximo 2 copias de " + carta.name + " por mazo.");
-        carritoCartas.push({ name: carta.name, img: carta.image });
-        actualizarVistaCarrito();
-      };
+window.agregarCartaManual = function() {
+  const inp = document.getElementById('inputCartaManual');
+  const nombre = inp ? inp.value.trim() : "";
+  if (!nombre) return alert("Escribe el nombre de la carta nueva.");
+  if (carritoCartas.length >= 500) return alert("⚠️ El álbum ya tiene 500 cartas.");
+  carritoCartas.push({ name: nombre, nombre: nombre, img: "", tengo: false });
+  inp.value = "";
+  actualizarVistaCarrito();
+};
 
-      window.agregarCartaManual = function() {
-        const inp = document.getElementById('inputCartaManual');
-        const nombre = inp ? inp.value.trim() : "";
-        if (!nombre) return alert("Escribe el nombre de la carta nueva.");
-        if (carritoCartas.length >= 20) return alert("⚠️ El mazo ya tiene 20 cartas.");
-        const copias = carritoCartas.filter(x => x.name.toLowerCase() === nombre.toLowerCase()).length;
-        if (copias >= 2) return alert("⚠️ Máximo 2 copias de " + nombre + ".");
-        carritoCartas.push({ name: nombre, img: "" });
-        inp.value = "";
-        actualizarVistaCarrito();
-      };
+window.quitarCartaDelMazo = function(pos) {
+  carritoCartas.splice(pos, 1);
+  actualizarVistaCarrito();
+};
 
-      window.quitarCartaDelMazo = function(pos) {
-        carritoCartas.splice(pos, 1);
-        actualizarVistaCarrito();
-      };
+      let albumesPublicos = {};
+window.vistaAlbumTab = 'mios';
+let modoReordenarAlbum = false;
 
-      function actualizarVistaCarrito() {
-        const box = document.getElementById('carritoMazoVisual');
-        const countEl = document.getElementById('contadorCartasMazo');
-        if (!box || !countEl) return;
-        countEl.textContent = carritoCartas.length;
-        if (carritoCartas.length === 0) {
-          box.innerHTML = `<div style="grid-column:1/-1;text-align:center;font-size:10px;color:#525c70;padding:8px;">Toca las cartas de arriba o agrégala manualmente (0/20)</div>`;
-          return;
-        }
-        box.innerHTML = carritoCartas.map((c, i) => `
-          <div onclick="quitarCartaDelMazo(${i})" title="Toca para quitar" style="position:relative;cursor:pointer;">
-            ${c.img ? `<img src="${c.img}" style="width:100%;border-radius:4px;border:1px solid #00e5ff;" />` : `<div style="aspect-ratio:3/4;background:#1e2536;border:1px solid #f5b014;border-radius:4px;display:grid;place-items:center;padding:3px;text-align:center;font-size:8px;font-weight:800;color:#fff;overflow:hidden;">🃏<br>${c.name}</div>`}
-            <span style="position:absolute;top:-4px;right:-4px;background:#ff1e56;color:#fff;font-size:9px;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font-weight:900;">×</span>
+db.ref('albumes_flex').on('value', snap => {
+  albumesPublicos = snap.val() || {};
+  if (document.getElementById('view-mazos').classList.contains('active')) renderMazos();
+});
+
+window.renderMazos = function() {
+  const cont = document.getElementById('view-mazos');
+  const misKeys = Object.keys(misMazosPrivados);
+  const oficialesKeys = Object.keys(mazosData);
+let albumEditandoInlineId = null;
+
+window.renderMazos = function() {
+  const cont = document.getElementById('view-mazos');
+  const misKeys = Object.keys(misMazosPrivados);
+  const oficialesKeys = Object.keys(mazosData);
+
+  let todosComunidad = [];
+  Object.keys(albumesPublicos).forEach(uKey => {
+    const userAlbs = albumesPublicos[uKey] || {};
+    Object.keys(userAlbs).forEach(albId => {
+      todosComunidad.push({ ...userAlbs[albId], id: albId, ownerKey: uKey });
+    });
+  });
+  todosComunidad.sort((a, b) => (b.likesCount || 0) - (a.likesCount || 0));
+
+  let html = `
+    <div style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span style="font-size:11px;font-weight:900;color:#00e5ff;letter-spacing:1px;">📁 MIS ÁLBUMES FLEX</span>
+        <button style="background:#ff1e56;border:none;color:#fff;font-size:10px;font-weight:800;padding:6px 10px;border-radius:8px;cursor:pointer;" onclick="abrirFormMiMazo()">+ CREAR ÁLBUM</button>
+      </div>
+
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <button onclick="window.vistaAlbumTab='mios';renderMazos()" style="flex:1;padding:7px;border-radius:8px;border:1px solid ${window.vistaAlbumTab==='mios'?'#00e5ff':'#1f2636'};background:${window.vistaAlbumTab==='mios'?'rgba(0,229,255,0.15)':'#0c0f17'};color:${window.vistaAlbumTab==='mios'?'#00e5ff':'#8b949e'};font-size:10px;font-weight:800;cursor:pointer;">👤 MIS ÁLBUMES (${misKeys.length})</button>
+        <button onclick="window.vistaAlbumTab='comunidad';renderMazos()" style="flex:1;padding:7px;border-radius:8px;border:1px solid ${window.vistaAlbumTab==='comunidad'?'#ff1e56':'#1f2636'};background:${window.vistaAlbumTab==='comunidad'?'rgba(255,30,86,0.15)':'#0c0f17'};color:${window.vistaAlbumTab==='comunidad'?'#ff1e56':'#8b949e'};font-size:10px;font-weight:800;cursor:pointer;">🔥 COMUNIDAD (${todosComunidad.length})</button>
+      </div>
+
+      <div id="boxFormMiMazo" class="tourney-card" style="display:none;border-color:#00e5ff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <h4 style="font-size:12px;color:#00e5ff;margin:0;">AÑADIR CARTAS (<span id="contadorCartasMazo">0</span> en lista)</h4>
+          <button type="button" onclick="document.getElementById('boxFormMiMazo').style.display='none'" style="background:transparent;border:none;color:#8b949e;font-size:12px;cursor:pointer;">✕ Cerrar</button>
+        </div>
+        <input type="text" id="privMazoNombre" class="modal-input" placeholder="Nombre del Álbum (Ej: Partidarios Full Art, Shinys...)" />
+        <input type="text" id="inputBuscarCarta" class="modal-input" placeholder="🔍 Buscar carta para añadir (Ej: Sabrina, Charizard)..." oninput="buscarCartasVisual(this.value)" />
+        <div id="gridResultadosCartas" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:190px;overflow-y:auto;margin:8px 0;padding:4px;background:#090b10;border-radius:8px;">
+          <div style="grid-column:1/-1;text-align:center;font-size:10px;color:#8b949e;padding:10px;">Escribe el nombre de una carta arriba...</div>
+        </div>
+        <div style="display:flex;gap:6px;margin:6px 0;">
+          <input type="text" id="inputCartaManual" class="modal-input" style="margin:0;flex:1;" placeholder="¿Carta nueva sin foto? Escríbela aquí..." />
+          <button type="button" onclick="agregarCartaManual()" style="background:#f5b014;color:#000;border:none;border-radius:8px;padding:0 12px;font-weight:900;font-size:11px;cursor:pointer;">+ AÑADIR</button>
+        </div>
+        <div id="carritoMazoVisual" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0;padding:6px;background:#090b10;border-radius:8px;max-height:160px;overflow-y:auto;"></div>
+        <button class="btn-primary" style="background:#10b981;" onclick="guardarMiMazoPrivado()">💾 GUARDAR EN MI ÁLBUM</button>
+      </div>
+  `;
+  if (window.vistaAlbumTab === 'mios') {
+    if (!currentUser) {
+      html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Inicia sesión para crear tus álbumes de cartas y recibir likes.</p></div>`;
+    } else if (misKeys.length === 0) {
+      html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Aún no tienes álbumes creados. Toca <strong>+ CREAR ÁLBUM</strong>.</p></div>`;
+    } else {
+      html += misKeys.reverse().map(id => {
+        const m = misMazosPrivados[id];
+        const listaVisual = Array.isArray(m.cartasVisual) ? m.cartasVisual : [];
+        const totalTengo = listaVisual.filter(c => c.tengo).length;
+        const pubData = (albumesPublicos[currentUser.userKey] && albumesPublicos[currentUser.userKey][id]) || {};
+        const likes = pubData.likesCount || 0;
+        const enModoEditar = (albumEditandoInlineId === id);
+        return `<div class="tourney-card">
+          <div onclick="const box=this.parentElement.querySelector('.album-body-box');box.style.display=box.style.display==='none'?'block':'none';" style="cursor:pointer;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <span class="badge-format" style="background:rgba(16,185,129,0.15);color:#10b981;">✅ ${totalTengo}/${listaVisual.length} TENGO</span>
+              <span style="font-size:11px;font-weight:800;color:#ff1e56;">❤️ ${likes} Likes ▾</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+              <h3 style="font-size:14px;margin:0;flex:1;">${m.nombre}</h3>
+              <button onclick="event.stopPropagation();editarMiMazo('${id}')" style="background:#10b981;border:none;color:#000;font-size:10px;font-weight:900;padding:4px 8px;border-radius:6px;cursor:pointer;">+ AÑADIR</button>
+              <button onclick="event.stopPropagation();toggleEditarInline('${id}')" style="background:${enModoEditar?'#f5b014':'#1f2636'};border:1px solid #00e5ff;color:${enModoEditar?'#000':'#00e5ff'};font-size:10px;font-weight:800;padding:4px 8px;border-radius:6px;cursor:pointer;">${enModoEditar?'✅ LISTO':'↕️ MOVER / QUITAR'}</button>
+            </div>
           </div>
-        `).join('');
-      }
+          <div class="album-body-box" style="display:${enModoEditar?'block':'none'};">
+            <div style="font-size:9px;color:#8b949e;margin-bottom:6px;">${enModoEditar ? 'Arrastra para mover o ✕ para quitar cartas:' : 'Toca una carta para marcar TENGO (color) o NO TENGO (gris):'}</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
 
-      window.renderMazos = function() {
-        const cont = document.getElementById('view-mazos');
-        const misKeys = Object.keys(misMazosPrivados);
-        const oficialesKeys = Object.keys(mazosData);
+            ${listaVisual.map((c, idx) => {
+              const filtroGris = c.tengo ? 'filter:grayscale(0%);opacity:1;border:1.5px solid #10b981;' : 'filter:grayscale(100%) brightness(0.6);opacity:0.65;border:1px solid #334155;';
+              const imgTag = c.img ? '<img src="' + c.img + '" style="width:100%;border-radius:4px;' + filtroGris + '" />' : '<div style="aspect-ratio:3/4;background:#161b26;border-radius:4px;font-size:8px;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;' + filtroGris + '">' + (c.nombre || c.name) + '</div>';
+              
+                           const pieCarta = enModoEditar ? `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:3px;padding:0 2px;">
+                  <span style="font-size:9px;color:#00e5ff;font-weight:800;">⠿ Mover</span>
+                  <button onclick="quitarCartaInline('${id}',${idx})" style="background:#ff1e56;color:#fff;border:none;border-radius:3px;font-size:9px;padding:1px 6px;cursor:pointer;">✕</button>
+                </div>` : `
+                <div style="font-size:8px;font-weight:800;margin-top:2px;padding:2px;border-radius:3px;text-align:center;background:${c.tengo?'#10b981':'#334155'};color:${c.tengo?'#000':'#fff'};">
+                  ${c.tengo ? '✅ TENGO' : '🩶 NO TENGO'}
+                </div>`;
 
-        let html = `
-          <div style="margin-bottom:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <span style="font-size:11px;font-weight:900;color:#00e5ff;letter-spacing:1px;">🔒 MIS MAZOS PERSONALES</span>
-              <button style="background:#ff1e56;border:none;color:#fff;font-size:10px;font-weight:800;padding:6px 10px;border-radius:8px;cursor:pointer;" onclick="abrirFormMiMazo()">+ ARMAR MAZO</button>
+              const eventosArrastre = enModoEditar ? `data-idx="${idx}" draggable="true" ondragstart="window.cartaArrastradaIdx=${idx}" ondragover="event.preventDefault()" ondrop="soltarCartaInline('${id}',${idx})" ontouchstart="iniciarToqueCarta(event,${idx})" ontouchmove="moverToqueCarta(event)" ontouchend="soltarToqueCarta(event,'${id}')"` : '';
+
+              return `<div ${eventosArrastre} onclick="${enModoEditar ? '' : `alternarTengoInline('${id}',${idx})`}" style="cursor:${enModoEditar?'grab':'pointer'};background:#0c0f17;border-radius:6px;padding:3px;touch-action:${enModoEditar?'none':'auto'};">${imgTag}${pieCarta}</div>`;
+
+            }).join('')}
+          </div>
+               <button class="btn-primary" style="background:#7f1d1d;margin-top:10px;font-size:10px;padding:7px;" onclick="borrarMiMazo('${id}')">🗑️ ELIMINAR ÁLBUM COMPLETO</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+ }
+  if (window.vistaAlbumTab !== 'mios') {
+
+
+    if (todosComunidad.length === 0) {
+      html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Aún no hay álbumes públicos. ¡Sé el primero en crear uno!</p></div>`;
+    } else {
+      html += todosComunidad.map(alb => {
+        const listaVisual = Array.isArray(alb.cartasVisual) ? alb.cartasVisual : [];
+        const totalTengo = listaVisual.filter(c => c.tengo).length;
+        const yaDiLike = currentUser && alb.likesUsers && alb.likesUsers[currentUser.userKey];
+
+        return `<div class="tourney-card" onclick="const d=this.querySelector('.deck-list-box');d.style.display=d.style.display==='none'?'block':'none';" style="cursor:pointer;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span class="badge-format" style="background:rgba(0,229,255,0.15);color:#00e5ff;">👤 ${alb.autor || 'Entrenador'}</span>
+            <span style="font-size:10px;color:#10b981;font-weight:800;">${totalTengo}/${listaVisual.length} completado</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="font-size:14px;margin:0;">${alb.nombre}</h3>
+            <button onclick="event.stopPropagation();darLikeAlbum('${alb.ownerKey}','${alb.id}')" style="background:${yaDiLike?'#ff1e56':'#1f2636'};border:1px solid #ff1e56;color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:12px;cursor:pointer;">❤️ ${alb.likesCount || 0}</button>
+          </div>
+          <div class="deck-list-box" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid #1f2636;">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;">
+              ${listaVisual.map(c => {
+                const filtroGris = c.tengo ? 'filter:grayscale(0%);opacity:1;border:1.5px solid #10b981;' : 'filter:grayscale(100%) brightness(0.6);opacity:0.65;border:1px solid #334155;';
+                return c.img ? '<img src="' + c.img + '" style="width:100%;border-radius:4px;' + filtroGris + '" />' : '<div style="aspect-ratio:3/4;background:#161b26;border-radius:4px;font-size:8px;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;' + filtroGris + '">' + (c.nombre || c.name) + '</div>';
+              }).join('')}
             </div>
-            <div id="boxFormMiMazo" class="tourney-card" style="display:none;border-color:#00e5ff;">
-              <h4 style="font-size:12px;color:#00e5ff;margin-bottom:6px;">ARMAR MAZO VISUAL (<span id="contadorCartasMazo">0</span>/20)</h4>
-              <input type="text" id="privMazoNombre" class="modal-input" placeholder="Nombre de tu mazo (Ej: Pikachu Control)" />
-              <input type="text" id="inputBuscarCarta" class="modal-input" placeholder="🔍 Buscar carta por nombre (Ej: Pikachu)..." oninput="buscarCartasVisual(this.value)" />
-              <div id="gridResultadosCartas" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:190px;overflow-y:auto;margin:8px 0;padding:4px;background:#090b10;border-radius:8px;">
-                <div style="grid-column:1/-1;text-align:center;font-size:10px;color:#8b949e;padding:10px;">Escribe el nombre de una carta arriba...</div>
-              </div>
-              <div style="display:flex;gap:6px;margin:6px 0;">
-                <input type="text" id="inputCartaManual" class="modal-input" style="margin:0;flex:1;" placeholder="¿Carta nueva sin foto? Escríbela aquí..." />
-                <button type="button" onclick="agregarCartaManual()" style="background:#f5b014;color:#000;border:none;border-radius:8px;padding:0 12px;font-weight:900;font-size:12px;cursor:pointer;">+ AÑADIR</button>
-              </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
+  html += `</div>`;
+  html += `
+    <div style="margin-bottom:14px;">
+      <div style="font-size:11px;font-weight:900;color:#10b981;letter-spacing:1px;margin-bottom:8px;">📸 SUBIR FOTO DE MI MAZO (PARA TORNEO)</div>
+      <div class="tourney-card" style="border-color:#10b981;">
+        ${!currentUser ? `<p style="font-size:11px;color:#8b949e;text-align:center;">Inicia sesión para enviar la foto de tu mazo al organizador.</p>` : `
+          <input type="text" id="nombreDeckTorneoInput" class="modal-input" placeholder="Nombre de tu Mazo (Ej: Mewtwo EX, Charizard...)" />
+          <label style="display:block;text-align:center;background:#10b981;color:#000;font-size:11px;font-weight:900;padding:9px;border-radius:8px;cursor:pointer;margin-top:6px;">
+            📤 ELEGIR CAPTURA DE MI MAZO Y ENVIAR
+            <input type="file" accept="image/*" style="display:none;" onchange="subirFotoDeckTorneo(this)">
+          </label>
+          <div style="margin-top:8px;">
+            ${Object.keys(window.misDecksTorneo || {}).map(dId => {
+              const md = window.misDecksTorneo[dId];
+              return `<div style="display:flex;justify-content:space-between;align-items:center;background:#090b10;padding:6px 8px;border-radius:6px;margin-top:5px;border:1px solid #1f2636;">
+                <span style="font-size:11px;color:#fff;font-weight:700;">✅ ${md.nombre}</span>
+                <button onclick="db.ref('decks_torneo/'+currentUser.userKey+'/${dId}').remove()" style="background:#7f1d1d;color:#fff;border:none;border-radius:4px;font-size:9px;padding:3px 7px;cursor:pointer;">✕ Quitar</button>
+              </div>`;
+            }).join('')}
+          </div>
+        `}
+      </div>
+    </div>
+  `;
 
-              <div style="font-size:10px;font-weight:800;color:#f5b014;margin-top:6px;">CARTAS SELECCIONADAS (Toca para quitar):</div>
-              <div id="carritoMazoVisual" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0;padding:6px;background:#090b10;border-radius:8px;min-height:45px;">
-                <div style="grid-column:1/-1;text-align:center;font-size:10px;color:#525c70;padding:8px;">Toca las cartas de arriba para añadirlas (0/20)</div>
-              </div>
-              <button class="btn-primary" style="background:#10b981;" onclick="guardarMiMazoPrivado()">GUARDAR EN MIS MAZOS</button>
-            </div>
-        `;
+  html += `<div style="font-size:11px;font-weight:900;color:#f5b014;letter-spacing:1px;margin-bottom:8px;">🏆 TIER LIST OFICIAL DEL META</div>`;
+  if (oficialesKeys.length === 0) {
+    html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Aún no hay mazos oficiales publicados.</p></div>`;
+  } else {
+    html += oficialesKeys.reverse().map(id => {
+      const m = mazosData[id];
+      const listaCartas = (m.desc || "").split(',').map(c => c.trim()).filter(Boolean);
+      return `<div class="tourney-card" onclick="const d=this.querySelector('.deck-list-box');d.style.display=d.style.display==='none'?'block':'none';" style="cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span class="badge-format">${m.tier}</span><span style="font-size:10px;color:#8b949e;">Meta</span></div>
+        <h3 style="font-size:14px;margin-bottom:4px;">${m.nombre}</h3>
+        <p style="font-size:12px;color:#00e5ff;font-weight:700;">Winrate: ${m.winrate}</p>
+        <div class="deck-list-box" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid #1f2636;">
+          <div style="display:flex;flex-wrap:wrap;gap:4px;">${listaCartas.map(c => `<span style="background:#0c0f17;border:1px solid #2d3748;padding:3px 7px;border-radius:6px;font-size:10px;">${c}</span>`).join('')}</div>
+          ${isAdmin ? `<button class="btn-primary" style="background:#7f1d1d;margin-top:8px;" onclick="event.stopPropagation();borrarMazo('${id}')">🗑️ ELIMINAR (ADMIN)</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+  }
+  cont.innerHTML = html;
+};
 
-        if (!currentUser) {
-          html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Inicia sesión para armar y guardar tus mazos con imágenes.</p></div>`;
-        } else if (misKeys.length === 0) {
-          html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Aún no tienes mazos guardados. Toca <strong>+ ARMAR MAZO</strong>.</p></div>`;
-        } else {
-          html += misKeys.reverse().map(id => {
-            const m = misMazosPrivados[id];
-            const listaVisual = Array.isArray(m.cartasVisual) ? m.cartasVisual : [];
-            return `<div class="tourney-card" onclick="const d=this.querySelector('.deck-list-box');d.style.display=d.style.display==='none'?'block':'none';" style="cursor:pointer;border-color:#2d3748;">
-              <div style="display:flex;justify-content:space-between;align-items:center;"><span class="badge-format" style="background:rgba(0,229,255,0.15);color:#00e5ff;border-color:#00e5ff;">🔒 ${listaVisual.length} CARTAS</span><span style="font-size:10px;color:#00e5ff;font-weight:800;">VER MAZO ▾</span></div>
-             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><h3 style="font-size:14px;margin:0;">${m.nombre}</h3><button onclick="event.stopPropagation(); editarMiMazo('${id}')" style="background:#3b82f6;color:#fff;border:none;border-radius:4px;padding:3px 8px;font-size:10px;font-weight:800;cursor:pointer;">✏️ Editar</button></div>
+window.actualizarVistaCarrito = function() {
+  const box = document.getElementById('carritoMazoVisual');
+  const count = document.getElementById('contadorCartasMazo');
+  if (count) count.innerText = carritoCartas.length;
+  if (!box) return;
+  box.innerHTML = carritoCartas.map((c) => {
+    return c.img ? '<img src="' + c.img + '" style="width:100%;border-radius:4px;border:1px solid #00e5ff;" />' : '<div style="aspect-ratio:3/4;background:#161b26;border-radius:4px;font-size:8px;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;">' + (c.nombre || c.name) + '</div>';
+  }).join('');
+};
 
-              <div class="deck-list-box" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid #1f2636;">
-                <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;">
-                 ${listaVisual.map(c => c.img ? `<img src="${c.img}" title="${c.name}" style="width:100%;border-radius:4px;" />` : `<div style="aspect-ratio:3/4;background:#1e2536;border:1px solid #f5b014;border-radius:4px;display:grid;place-items:center;padding:3px;text-align:center;font-size:8px;font-weight:800;color:#fff;">🃏<br>${c.name}</div>`).join('')}
-                </div>
-              </div>
-              <button class="btn-primary" style="background:#7f1d1d;margin-top:8px;" onclick="event.stopPropagation();borrarMiMazo('${id}')">🗑️ ELIMINAR</button>
-            </div>`;
-          }).join('');
-        }
-        html += `</div>`;
+window.toggleEditarInline = function(id) {
+  albumEditandoInlineId = (albumEditandoInlineId === id) ? null : id;
+  renderMazos();
+};
 
-        html += `<div style="font-size:11px;font-weight:900;color:#f5b014;letter-spacing:1px;margin-bottom:8px;">🏆 TIER LIST OFICIAL DEL META</div>`;
-        if (oficialesKeys.length === 0) {
-          html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Aún no hay mazos oficiales publicados.</p></div>`;
-        } else {
-          html += oficialesKeys.reverse().map(id => {
-            const m = mazosData[id];
-            const listaCartas = (m.desc || "").split(',').map(c => c.trim()).filter(Boolean);
-            return `<div class="tourney-card" onclick="const d=this.querySelector('.deck-list-box');d.style.display=d.style.display==='none'?'block':'none';" style="cursor:pointer;">
-              <div style="display:flex;justify-content:space-between;align-items:center;"><span class="badge-format">${m.tier}</span><span style="font-size:10px;color:#00e5ff;font-weight:800;">VER CARTAS ▾</span></div>
-              <h3 style="font-size:14px;margin-bottom:4px;">${m.nombre}</h3>
-              <p style="font-size:12px;color:#00e5ff;font-weight:700;">Winrate: ${m.winrate}</p>
-              <div class="deck-list-box" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid #1f2636;">
-                <div style="display:flex;flex-wrap:wrap;gap:4px;">${listaCartas.map(c => `<span style="background:#0c0f17;border:1px solid #2d3748;padding:3px 7px;border-radius:6px;font-size:10.5px;color:#f3f4f6;">${c}</span>`).join('')}</div>
-              </div>
-              ${isAdmin ? `<button class="btn-primary" style="background:#7f1d1d;margin-top:8px;" onclick="event.stopPropagation();borrarMazo('${id}')">🗑️ ELIMINAR (ADMIN)</button>` : ''}
-            </div>`;
-          }).join('');
-        }
-        cont.innerHTML = html;
-      };
+window.alternarTengoInline = function(id, idx) {
+  const lista = misMazosPrivados[id].cartasVisual;
+  lista[idx].tengo = !lista[idx].tengo;
+  db.ref(`mis_mazos/${currentUser.userKey}/${id}/cartasVisual`).set(lista);
+  db.ref(`albumes_flex/${currentUser.userKey}/${id}/cartasVisual`).set(lista);
+};
 
-      let editandoMazoId = null;
+window.moverCartaInline = function(id, idx, dir) {
+  const lista = misMazosPrivados[id].cartasVisual;
+  const nuevo = idx + dir;
+  if (nuevo < 0 || nuevo >= lista.length) return;
+  const temp = lista[idx];
+  lista[idx] = lista[nuevo];
+  lista[nuevo] = temp;
+  db.ref(`mis_mazos/${currentUser.userKey}/${id}/cartasVisual`).set(lista);
+  db.ref(`albumes_flex/${currentUser.userKey}/${id}/cartasVisual`).set(lista);
+};
+
+window.soltarCartaInline = function(id, destinoIdx) {
+  const origenIdx = window.cartaArrastradaIdx;
+  if (origenIdx === undefined || origenIdx === destinoIdx) return;
+  const lista = misMazosPrivados[id].cartasVisual;
+  const [cartaMovida] = lista.splice(origenIdx, 1);
+  lista.splice(destinoIdx, 0, cartaMovida);
+  db.ref(`mis_mazos/${currentUser.userKey}/${id}/cartasVisual`).set(lista);
+  db.ref(`albumes_flex/${currentUser.userKey}/${id}/cartasVisual`).set(lista);
+};
+
+window.iniciarToqueCarta = function(e, idx) {
+  window.cartaArrastradaIdx = idx;
+  e.currentTarget.style.opacity = '0.5';
+};
+
+window.moverToqueCarta = function(e) {
+  e.preventDefault();
+};
+
+window.soltarToqueCarta = function(e, id) {
+  e.currentTarget.style.opacity = '1';
+  const toque = e.changedTouches[0];
+  const elemDestino = document.elementFromPoint(toque.clientX, toque.clientY);
+  const tarjetaDestino = elemDestino ? elemDestino.closest('[data-idx]') : null;
+  if (tarjetaDestino) {
+    const destinoIdx = parseInt(tarjetaDestino.getAttribute('data-idx'), 10);
+    soltarCartaInline(id, destinoIdx);
+  }
+};
+
+window.quitarCartaInline = function(id, idx) {
+  const lista = misMazosPrivados[id].cartasVisual;
+  lista.splice(idx, 1);
+  db.ref(`mis_mazos/${currentUser.userKey}/${id}/cartasVisual`).set(lista);
+  db.ref(`albumes_flex/${currentUser.userKey}/${id}/cartasVisual`).set(lista);
+};
+}
+window.decksTorneoAdmin = {};
+window.misDecksTorneo = {};
+
+db.ref('decks_torneo').on('value', snap => {
+  window.decksTorneoAdmin = snap.val() || {};
+  if (currentUser) window.misDecksTorneo = window.decksTorneoAdmin[currentUser.userKey] || {};
+  if (typeof renderMazos === 'function') renderMazos();
+  if (typeof renderPerfil === 'function') renderPerfil();
+});
+
+window.subirFotoDeckTorneo = function(input) {
+  const file = input.files[0];
+  if (!file || !currentUser) return;
+  const nombre = (document.getElementById('nombreDeckTorneoInput')?.value || '').trim() || 'Mazo de Torneo';
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      const maxW = 700;
+      const scale = Math.min(1, maxW / img.width);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const fotoComprimida = canvas.toDataURL('image/jpeg', 0.75);
+      db.ref('decks_torneo/' + currentUser.userKey).push({
+        nombre: nombre,
+        foto: fotoComprimida,
+        fecha: Date.now()
+      }).then(() => {
+        alert("✅ ¡Foto de tu mazo enviada al Panel del Creador!");
+        input.value = "";
+      });
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+let editandoMazoId = null;
 
 window.abrirFormMiMazo = function() {
   if (!currentUser) { alert("Inicia sesión primero."); openModal(); return; }
   editandoMazoId = null;
+  modoReordenarAlbum = false;
   carritoCartas = [];
   document.getElementById('privMazoNombre').value = '';
   const box = document.getElementById('boxFormMiMazo');
@@ -1398,7 +1609,8 @@ window.editarMiMazo = function(id) {
   const m = misMazosPrivados[id];
   if (!m) return;
   editandoMazoId = id;
-  carritoCartas = Array.isArray(m.cartasVisual) ? [...m.cartasVisual] : [];
+  modoReordenarAlbum = false;
+  carritoCartas = Array.isArray(m.cartasVisual) ? JSON.parse(JSON.stringify(m.cartasVisual)) : [];
   document.getElementById('privMazoNombre').value = m.nombre || '';
   const box = document.getElementById('boxFormMiMazo');
   box.style.display = 'block';
@@ -1409,21 +1621,50 @@ window.editarMiMazo = function(id) {
 window.guardarMiMazoPrivado = function() {
   if (!currentUser) return openModal();
   const nombre = document.getElementById('privMazoNombre').value.trim();
-  if (!nombre) return alert("Escribe un nombre para tu mazo.");
-  if (carritoCartas.length === 0) return alert("Selecciona al menos una carta con imagen.");
-  const mazoId = editandoMazoId ? editandoMazoId : `mazo_${Date.now()}`;
-  db.ref(`mis_mazos/${currentUser.userKey}/${mazoId}`).set({ nombre, cartasVisual: carritoCartas }).then(() => {
+  if (!nombre) return alert("Escribe un nombre para tu álbum (Ej: Partidarios Full Art).");
+  if (carritoCartas.length === 0) return alert("Agrega al menos una carta a tu álbum.");
+
+  const mazoId = editandoMazoId ? editandoMazoId : `album_${Date.now()}`;
+  const datosAlbum = {
+    nombre,
+    autor: currentUser.nickname || currentUser.nick || "Entrenador",
+    cartasVisual: carritoCartas
+  };
+
+  db.ref(`mis_mazos/${currentUser.userKey}/${mazoId}`).set(datosAlbum);
+  db.ref(`albumes_flex/${currentUser.userKey}/${mazoId}`).update(datosAlbum).then(() => {
     carritoCartas = [];
     editandoMazoId = null;
     document.getElementById('privMazoNombre').value = '';
-    alert("✅ ¡Mazo visual guardado en tu perfil!");
+    document.getElementById('boxFormMiMazo').style.display = 'none';
+    alert("✅ ¡Álbum Flex guardado y publicado en la comunidad!");
   });
 };
 
+window.borrarMiMazo = function(id) {
+  if (currentUser && confirm("¿Eliminar este álbum?")) {
+    db.ref(`mis_mazos/${currentUser.userKey}/${id}`).remove();
+    db.ref(`albumes_flex/${currentUser.userKey}/${id}`).remove();
+  }
+};
 
-      window.borrarMiMazo = function(id) {
-        if (currentUser && confirm("¿Eliminar este mazo?")) db.ref(`mis_mazos/${currentUser.userKey}/${id}`).remove();
-      };
+window.darLikeAlbum = function(ownerKey, albId) {
+  if (!currentUser) { alert("Inicia sesión para dar Like."); return openModal(); }
+  const refLike = db.ref(`albumes_flex/${ownerKey}/${albId}`);
+  refLike.transaction(alb => {
+    if (!alb) return alb;
+    if (!alb.likesUsers) alb.likesUsers = {};
+    if (alb.likesUsers[currentUser.userKey]) {
+      delete alb.likesUsers[currentUser.userKey];
+      alb.likesCount = Math.max(0, (alb.likesCount || 1) - 1);
+    } else {
+      alb.likesUsers[currentUser.userKey] = true;
+      alb.likesCount = (alb.likesCount || 0) + 1;
+    }
+    return alb;
+  });
+};
+
 
       cargarMisMazosPrivados();
 
@@ -1651,33 +1892,35 @@ window.subirFotoPerfil = function(input) {
           <h4 style="font-size:11px;margin:12px 0 4px;color:#00e5ff;">3. PUBLICAR MAZO TIER</h4><select id="admMazoTier" class="modal-input"><option value="META TIER 1">🔥 META TIER 1</option><option value="META TIER 2">⚡ META TIER 2</option><option value="ANTI-META">🛡️ ANTI-META</option></select><input id="admMazoNombre" class="modal-input" placeholder="Nombre Mazo" /><input id="admMazoWr" class="modal-input" placeholder="Winrate (58%)" /><input id="admMazoDesc" class="modal-input" placeholder="Cartas clave" /><button class="btn-primary" style="background:#8b5cf6;" onclick="publicarMazoTier()">PUBLICAR MAZO</button>
           <h4 style="font-size:11px;margin:12px 0 4px;color:#00e5ff;">4. BANNER PORTADA</h4><input id="admBannerTit" class="modal-input" placeholder="Nuevo Título" /><input id="admBannerDesc" class="modal-input" placeholder="Nueva Descripción" />          <button class="btn-primary" style="background:#3b82f6;" onclick="guardarBanner()">ACTUALIZAR BANNER</button>
 
-          <h4 style="font-size:11px;margin:16px 0 6px;color:#00e5ff;">5. VER MAZOS ARMADOS POR JUGADORES</h4>
-          <div id="adminInspectorMazos" style="max-height:260px;overflow-y:auto;background:#090b10;padding:8px;border-radius:8px;border:1px solid #1f2636;">
-            ${Object.keys(todosMazosUsuarios).length === 0 ? '<p style="font-size:11px;color:#8b949e;text-align:center;">Aún ningún jugador ha armado mazos.</p>' : Object.keys(todosMazosUsuarios).map(uKey => {
-              const userMazos = todosMazosUsuarios[uKey] || {};
-              const jugInfo = listaCompleta.find(x => x.userKey === uKey);
-              const nombreJug = jugInfo ? jugInfo.nickname : uKey;
-              return Object.keys(userMazos).map(mId => {
-                const m = userMazos[mId];
-                const cartas = Array.isArray(m.cartasVisual) ? m.cartasVisual : [];
-                return `<div style="background:#11151f;border:1px solid #2d3748;border-radius:8px;padding:8px;margin-bottom:8px;">
-<div style="display:flex;justify-content:space-between;align-items:center;"><div style="font-size:10px;color:#f5b014;font-weight:800;">👤 JUGADOR: ${nombreJug.toUpperCase()}</div><button onclick="eliminarMazoAdmin('${uKey}', '${mId}')" style="background:#ef4444;color:#fff;border:none;border-radius:4px;padding:3px 7px;font-size:10px;font-weight:800;cursor:pointer;">🗑️ Eliminar</button></div>
-                 
-                  <div style="font-size:12px;color:#fff;font-weight:800;margin:2px 0;">🃏 ${m.nombre} (${cartas.length} cartas)</div>
-                  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:6px;">
-                    ${cartas.map(c => c.img ? `<img src="${c.img}" title="${c.name}" style="width:100%;border-radius:3px;" />` : `<div style="aspect-ratio:3/4;background:#1e2536;border:1px solid #f5b014;border-radius:3px;display:grid;place-items:center;padding:2px;text-align:center;font-size:7px;color:#fff;">${c.name}</div>`).join('')}
-                  </div>
-                </div>`;
-              }).join('');
-            }).join('')}
-          </div>
-          </div>`;
+              <h4 style="font-size:11px;margin:16px 0 6px;color:#00e5ff;">5. FOTOS DE DECKS PARA TORNEO (JUGADORES)</h4>
+      <div id="adminInspectorMazos" style="max-height:320px;overflow-y:auto;background:#090b10;padding:8px;border-radius:8px;border:1px solid #1f2636;">
+        ${Object.keys(window.decksTorneoAdmin || {}).length === 0 ? '<p style="font-size:11px;color:#8b949e;text-align:center;">Aún ningún jugador ha subido foto de su mazo.</p>' : Object.keys(window.decksTorneoAdmin).map(uKey => {
+          const userDecks = window.decksTorneoAdmin[uKey] || {};
+          const jugInfo = listaCompleta.find(x => x.userKey === uKey);
+          const nombreJug = jugInfo ? jugInfo.nickname : uKey;
+          return Object.keys(userDecks).map(dId => {
+            const d = userDecks[dId];
+            return `<div style="background:#11151f;border:1px solid #2d3748;border-radius:8px;padding:8px;margin-bottom:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <div style="font-size:10px;color:#f5b014;font-weight:800;">👤 JUGADOR: ${nombreJug.toUpperCase()}</div>
+                <button onclick="eliminarDeckTorneoAdmin('${uKey}','${dId}')" style="background:#ef4444;color:#fff;border:none;border-radius:5px;font-size:9px;font-weight:800;padding:3px 7px;cursor:pointer;">🗑️ Eliminar</button>
+              </div>
+              <div style="font-size:12px;color:#fff;font-weight:800;margin-bottom:6px;">🃏 ${d.nombre || 'Mazo de Torneo'}</div>
+              ${d.foto ? `<img src="${d.foto}" onclick="const w=window.open('');w.document.write('<img src=\\'${d.foto}\\' style=\\'max-width:100%\\'/>');" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px;border:1px solid #00e5ff;cursor:pointer;" title="Clic para ampliar" />` : ''}
+            </div>`;
+          }).join('');
+        }).join('')}
+      </div>
+    </div>`;
+  }
+  perfilView.innerHTML = html;
+}
 
-        }
-        perfilView.innerHTML = html;
-      }
+window.eliminarDeckTorneoAdmin = (uKey, dId) => {
+  if (!confirm("¿Eliminar esta foto de mazo del jugador?")) return;
+  db.ref('decks_torneo/' + uKey + '/' + dId).remove();
+};
 
-window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres eliminar este mazo? Se borrará también del apartado del jugador.")) return; db.ref('mis_mazos/' + uKey + '/' + mId).remove().then(() => alert("🗑️ Mazo eliminado correctamente.")).catch(err => alert("Error al eliminar: " + err.message)); };
 
       	window.crearNuevaLiga = () => { const nombre = document.getElementById('admLigaNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); db.ref('ligas/liga_' + Date.now()).set({ nombre, formato: document.getElementById('admLigaFormato').value || "BO3", fecha: document.getElementById('admLigaFecha').value || "Hoy", cupo: parseInt(document.getElementById('admLigaCupo').value) || 64 }).then(() => { alert("✅ Liga publicada"); switchView('torneos', document.querySelectorAll('.nav-item')[1]); }); };
       window.publicarMazoTier = () => { const nombre = document.getElementById('admMazoNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); db.ref('mazos_tier/mazo_' + Date.now()).set({ tier: document.getElementById('admMazoTier').value, nombre, winrate: document.getElementById('admMazoWr').value || "55%", desc: document.getElementById('admMazoDesc').value }).then(() => { alert("✅ Mazo publicado"); switchView('mazos', document.querySelectorAll('.nav-item')[2]); }); };
@@ -1685,9 +1928,11 @@ window.eliminarMazoAdmin = (uKey, mId) => { if (!confirm("¿Seguro que quieres e
 ;
  let w = jug.wins || 0, l = jug.losses || 0, s = jug.streak || 0; if (res === 'win') { w++; s++; } if (res === 'loss') { l++; s = 0; } const tot = w + l, wr = tot > 0 ? Math.round((w / tot) * 100) + "% WR" : "0% WR"; db.ref('jugadores/' + key).update({ lp: nuevosLP, wins: w, losses: l, streak: s, wr, record: `${w}V - ${l}D` }).then(() => alert("✅ Puntos guardados")); };
       window.guardarBanner = () => { const t = document.getElementById('admBannerTit').value.trim(), d = document.getElementById('admBannerDesc').value.trim(), u = {}; if (t) u.titulo = t; if (d) u.desc = d; if (Object.keys(u).length) db.ref('config/banner').update(u).then(() => alert("✅ Banner actualizado")); };
-      actualizarPerfilUI();
-    }
-  </script>
+         actualizarPerfilUI();
+  }
+	
+</script>
+
 <!-- === INICIO: AVATAR SOLO EDITABLE EN PERFIL Y REFLEJADO EN RANKING === -->
 <input type="file" id="perfil-card-file-input" accept="image/*" style="display: none;">
 
@@ -3042,8 +3287,7 @@ setInterval(()=>{
 
 <!-- MODAL DE PERFIL PÚBLICO (SOLO LECTURA) -->
 <div id="modalPerfilPublico" class="modal-overlay" onclick="if(event.target===this) cerrarPerfilPublico()">
-  <div class="modal-box" style="text-align: center; position: relative;">
-    <button class="modal-close" onclick="cerrarPerfilPublico()" style="position: absolute; top: 14px; right: 16px;">✕</button>
+  <div class="modal-box" style="text-align: center; position: relative;">	
     
     <div id="pubAvatar" style="width: 68px; height: 68px; border-radius: 50%; border: 2px solid var(--gold); background: rgba(245,176,20,0.12); color: var(--gold); font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; margin: 4px auto 10px auto;">
       ?
@@ -3551,12 +3795,17 @@ setInterval(()=>{
     modal.style.setProperty('z-index', '999999', 'important');
   };
 
-  window.cerrarPerfilPublico = function() {
-    const modal = document.getElementById('modalPerfilPublico');
-    if (!modal) return;
-    modal.classList.remove('active');
-    modal.style.setProperty('display', 'none', 'important');
-  };
+window.cerrarPerfilPublico = function() {
+  const modal = document.getElementById('modalPerfilPublico');
+  if (!modal) return;
+  const vid = modal.querySelector('#videoFondoTarjetaJugador');
+  if (vid) vid.remove();
+  const box = modal.querySelector('.modal-box');
+  if (box) box.style.removeProperty('background');
+  modal.classList.remove('active');
+  modal.style.setProperty('display', 'none', 'important');
+};
+
 
   document.addEventListener('click', function(e) {
     if (e.target.closest('.expand-btn')) return;
@@ -4369,7 +4618,7 @@ function iniciarFondosTarjetaJugador() {
     } else if (!usuarioReal && boxExistente) {
       boxExistente.remove();
     }
-  }, 600);
+  }, 10);
 }
 
 function guardarMiFondoTarjeta(miId, miNombre) {
@@ -4433,7 +4682,6 @@ function borrarMiFondoTarjeta(miId, miNombre) {
 
 iniciarFondosTarjetaJugador();
 
-	
 </script>
 
 
