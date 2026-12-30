@@ -1350,6 +1350,7 @@ window.renderMazos = function() {
         <button class="btn-primary" style="background:#10b981;" onclick="guardarMiMazoPrivado()">💾 GUARDAR EN MI ÁLBUM</button>
       </div>
   `;
+window.albumAbiertoId = window.albumAbiertoId || null;
   if (window.vistaAlbumTab === 'mios') {
     if (!currentUser) {
       html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Inicia sesión para crear tus álbumes de cartas y recibir likes.</p></div>`;
@@ -1364,7 +1365,7 @@ window.renderMazos = function() {
         const likes = pubData.likesCount || 0;
         const enModoEditar = (albumEditandoInlineId === id);
         return `<div class="tourney-card">
-          <div onclick="const box=this.parentElement.querySelector('.album-body-box');box.style.display=box.style.display==='none'?'block':'none';" style="cursor:pointer;">
+          <div onclick="window.albumAbiertoId = (window.albumAbiertoId === '${id}' ? null : '${id}'); renderMazos(); "style="cursor:pointer;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
               <span class="badge-format" style="background:rgba(16,185,129,0.15);color:#10b981;">✅ ${totalTengo}/${listaVisual.length} TENGO</span>
               <span style="font-size:11px;font-weight:800;color:#ff1e56;">❤️ ${likes} Likes ▾</span>
@@ -1375,7 +1376,7 @@ window.renderMazos = function() {
               <button onclick="event.stopPropagation();toggleEditarInline('${id}')" style="background:${enModoEditar?'#f5b014':'#1f2636'};border:1px solid #00e5ff;color:${enModoEditar?'#000':'#00e5ff'};font-size:10px;font-weight:800;padding:4px 8px;border-radius:6px;cursor:pointer;">${enModoEditar?'✅ LISTO':'↕️ MOVER / QUITAR'}</button>
             </div>
           </div>
-          <div class="album-body-box" style="display:${enModoEditar?'block':'none'};">
+          <div class="album-body-box" style="display:${(enModoEditar || window.albumAbiertoId === id)?'block':'none'};">
             <div style="font-size:9px;color:#8b949e;margin-bottom:6px;">${enModoEditar ? 'Arrastra para mover o ✕ para quitar cartas:' : 'Toca una carta para marcar TENGO (color) o NO TENGO (gris):'}</div>
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
 
@@ -2279,7 +2280,9 @@ window.eliminarDeckTorneoAdmin = (uKey, dId) => {
   {id:'shiny_2estrellas_600',costo:600,badge:'✨ 600 LP',titulo:'Carta Shiny de 2 Estrellas',desc:'Elige cualquier carta Shiny de 2 estrellas disponible. Se descontarán 600 LP automáticamente al confirmar.'},
   {id:'pokemon_500',costo:500,badge:'🌈 500 LP',titulo:'Cualquier Full Art de Pokémon o Rainbow',desc:'Elige cualquier carta Pokémon Full Art o Rainbow. Se descontarán 500 LP automáticamente.'},
   {id:'shiny_1estrella_300',costo:300,badge:'✨ 300 LP',titulo:'Carta Shiny de 1 Estrella',desc:'Elige cualquier carta Shiny de 1 estrella disponible. Se descontarán 300 LP automáticamente al confirmar.'},
-  {id:'fullart_1estrella_100',costo:100,badge:'⭐ 100 LP',titulo:'Carta Full Art de 1 Estrella',desc:'Elige cualquier carta Full Art de 1 estrella disponible. Se descontarán 100 LP automáticamente al confirmar.'}
+  {id:'fullart_1estrella_100',costo:100,badge:'⭐ 100 LP',titulo:'Carta Full Art de 1 Estrella',desc:'Elige cualquier carta Full Art de 1 estrella disponible. Se descontarán 100 LP automáticamente al confirmar.'},
+  {id:'banner_horizontal_100',costo:100,badge:'🖼️ 100 LP',titulo:'Banner Horizontal',desc:'Canjea 100 LP por un Banner Horizontal personalizado. Se descontarán 100 LP automáticamente al confirmar.'}
+
 ];
 
   const getUser=()=>{try{return JSON.parse(localStorage.getItem('poklatino_user'));}catch(e){return null;}};
@@ -2689,7 +2692,8 @@ setInterval(()=>{
     });
   };
 
-  setInterval(inyectarBannerPremios, 600);
+inyectarBannerPremios();
+setInterval(inyectarBannerPremios, 30);
 })();
 </script>
 <!-- === FIN: RULETA DIARIA EN PREMIOS === -->
@@ -4188,8 +4192,8 @@ function aplicarPulidoVisualRanking() {
     }
   });
 }
-
-setInterval(aplicarPulidoVisualRanking, 800);
+aplicarPulidoVisualRanking();
+setInterval(aplicarPulidoVisualRanking, 30);
 // --- SISTEMA DE LIKES DIARIOS POR JUGADOR EN EL MODAL DE PERFIL ---
 function iniciarSistemaLikesJugadores() {
   if (typeof window.db === 'undefined') {
