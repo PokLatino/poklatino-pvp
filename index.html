@@ -191,7 +191,7 @@
     <div id="view-ranking" class="section-view active" style="padding:0;">
       <div class="season-banner">
         <div class="season-title">TEMPORADA 1 • LATAM</div>
-        <div class="season-desc">Compite en torneos oficiales de Pokémon TCG Pocket y suma puntos LP para el Invitational.</div>
+        <div class="season-desc">Compite en torneos comunitarios de Pokémon TCG Pocket y suma puntos LP para el Invitational.</div>
       </div>
       <div class="filter-box">
 <div class="sub-tabs" style="display:flex;justify-content:center;gap:8px;align-items:center;">
@@ -209,7 +209,7 @@
       </div>
       <div class="rules-bar" onclick="this.classList.toggle('open')">
         <div class="rules-header"><span class="rules-title">📜 SISTEMA DE PUNTUACIÓN LP Y REGLAS</span><span class="rules-link">VER MÁS ▾</span></div>
-      <div class="rules-body">• Victoria en torneo oficial: +100 LP.<br>• Top 3 del mes: +50 LP adicionales.</div>
+      <div class="rules-body">• Victoria en torneo comunitaro: +100 LP.<br>• Top 3 del mes: +50 LP adicionales.</div>
       </div>
       <div class="table-head"><span># / ENTRENADOR</span><span>PUNTOS LP</span></div>
       <div class="rank-list">
@@ -232,7 +232,7 @@
       <div class="tourney-card"><span class="badge-format">META TIER 1</span><h3 style="font-size:14px;margin-bottom:6px;">PIKACHU EX AGRO</h3><p style="font-size:12px;color:#8b949e;">Winrate en torneos: 58.4%</p></div>
     </div>
     <div id="view-reglas" class="section-view">
-      <div class="tourney-card"><h3 style="font-size:14px;margin-bottom:8px;color:#f5b014;">REGLAMENTO OFICIAL</h3><p style="font-size:12px;color:#cbd5e1;line-height:1.5;">Todas las partidas se juegan mediante código de sala privada. Tiempo máximo de check-in: 10 minutos.</p></div>
+      <div class="tourney-card"><h3 style="font-size:14px;margin-bottom:8px;color:#f5b014;">REGLAMENTO DE LA COMUNIDAD</h3><p style="font-size:12px;color:#cbd5e1;line-height:1.5;">Todas las partidas se juegan mediante código de sala privada. Tiempo máximo de check-in: 10 minutos.</p></div>
     </div>
 <div id="view-premios" class="section-view"></div>
 
@@ -243,7 +243,7 @@
 <div id="view-sorteo" class="section-view">
   <div class="sorteo-card">
     <span class="pill-gold" style="padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800;">
-      🎡 SORTEO OFICIAL EN VIVO
+      🎡 SORTEO EN VIVO
     </span>
     <h2 style="margin-top: 10px; font-size: 18px; font-weight: 900;">RULETA POKLATINO PVP</h2>
     <p style="font-size: 12px; color: #94a3b8; margin-top: 4px;">
@@ -255,7 +255,7 @@
 
       <!-- FOTO DEL PREMIO ARRIBA DE LA RULETA -->
     <div id="cajaPremioSuperior" style="margin: 0 auto 14px; width: 120px; height: 155px; border-radius: 12px; border: 2px solid #fbbf24; background: #090b10; box-shadow: 0 0 18px rgba(251, 191, 36, 0.45); overflow: hidden; display: flex; align-items: center; justify-content: center;">
-      <img id="fotoPremioRuleta" src="https://pokemon.com" alt="Premio del Sorteo" style="width: 100%; height: 100%; object-fit: contain;">
+      <img id="fotoPremioRuleta" src="" alt="Premio del Sorteo" style="width: 100%; height: 100%; object-fit: contain;">
     </div>
 
     <!-- Ruleta limpia (sin tapar el centro) -->
@@ -812,6 +812,13 @@ window.db.ref('candado_sorteo_manual').set(false);
       <div class="footer-brand">POK<span style="color:#ff1e56;">LATINO</span> PVP</div>
       <p class="footer-desc">Comunidad competitiva de Pokémon TCG Pocket en Latinoamérica.</p>
       <div class="copyright">© 2026 POKLATINO PVP.</div>
+<p style="font-size: 11px; color: #888888; max-width: 700px; margin: 12px auto 0; line-height: 1.4;">
+  Aviso Legal: Esta plataforma es un proyecto independiente creado por fans sin fines de lucro. 
+  No está afiliada, patrocinada ni aprobada por Nintendo, Creatures Inc., GAME FREAK inc. ni The Pokémon Company. 
+  Todos los nombres, marcas e imágenes pertenecen a sus respectivos dueños. Los premios son financiados 
+  de forma privada por la administración de la comunidad.
+</p>
+
     </footer>
     <nav class="bottom-nav">
       <div class="nav-item active" onclick="switchView('ranking', this)"><span class="nav-icon">🏆</span>Ranking</div>
@@ -1462,7 +1469,7 @@ window.albumAbiertoId = window.albumAbiertoId || null;
     </div>
   `;
 
-  html += `<div style="font-size:11px;font-weight:900;color:#f5b014;letter-spacing:1px;margin-bottom:8px;">🏆 TIER LIST OFICIAL DEL META</div>`;
+  html += `<div style="font-size:11px;font-weight:900;color:#f5b014;letter-spacing:1px;margin-bottom:8px;">🏆 TIER LIST META DE LA COMUNIDAD</div>`;
   if (oficialesKeys.length === 0) {
     html += `<div class="tourney-card" style="text-align:center;"><p style="font-size:11.5px;color:#8b949e;">Aún no hay mazos oficiales publicados.</p></div>`;
   } else {
@@ -2274,8 +2281,8 @@ window.eliminarDeckTorneoAdmin = (uKey, dId) => {
 (function(){
   let canjesData={},jugadoresLive={};
   const CATALOGO=[
-  {id:'pase_premium_3000',costo:3000,badge:'👑 3,000 LP',titulo:'Pase Premium',desc:'Canjea 3,000 LP por un Pase Premium oficial. Se descontarán 3,000 LP automáticamente al confirmar.'},
-  {id:'oak_1000',costo:1000,badge:'👑 1,000 LP',titulo:'Carta Profesor Oak (Oak)',desc:'Canjea 1,000 LP por una carta oficial de Profesor Oak. Se descontarán 1,000 LP automáticamente al confirmar.'},
+  {id:'pase_premium_3000',costo:3000,badge:'👑 3,000 LP',titulo:'Tarjeta de Regalo $10 USD',desc:'Canjea 3,000 LP por una tarjeta de regalo (Google Play/App Store) de $10 USD financiada por la comunidad. Se descontarán 3,000 LP automáticamente al confirmar.'},
+  {id:'oak_1000',costo:1000,badge:'👑 1,000 LP',titulo:'Carta Profesor Oak (Oak)',desc:'Canjea 1,000 LP por una carta de Profesor Oak. Se descontarán 1,000 LP automáticamente al confirmar.'},
   {id:'partidario_800',costo:800,badge:'⭐ 800 LP',titulo:'Cualquier Partidario Full Art',desc:'Elige cualquier carta de Partidario Full Art disponible. Se descontarán 800 LP automáticamente.'},
   {id:'shiny_2estrellas_600',costo:600,badge:'✨ 600 LP',titulo:'Carta Shiny de 2 Estrellas',desc:'Elige cualquier carta Shiny de 2 estrellas disponible. Se descontarán 600 LP automáticamente al confirmar.'},
   {id:'pokemon_500',costo:500,badge:'🌈 500 LP',titulo:'Cualquier Full Art de Pokémon o Rainbow',desc:'Elige cualquier carta Pokémon Full Art o Rainbow. Se descontarán 500 LP automáticamente.'},
@@ -2291,7 +2298,7 @@ window.eliminarDeckTorneoAdmin = (uKey, dId) => {
     const c=document.getElementById('view-premios');if(!c)return;
     const u=getUser(),udb=(u&&jugadoresLive[u.userKey])?jugadoresLive[u.userKey]:u;
     const lp=udb?(parseInt(udb.lp)||0):0,adm=!!document.getElementById('admSelectJug');
-    let h='<div class="tourney-card" style="border-color:#00e5ff;text-align:center;margin-bottom:14px;"><div style="font-size:11px;color:#8b949e;">TU SALDO DISPONIBLE</div><div style="font-size:24px;font-weight:900;color:#00e5ff;margin:4px 0;">'+(udb?lp+' LP':'Inicia sesión para canjear')+'</div><div style="font-size:11px;color:#8b949e;">Los LP se restarán automáticamente al confirmar tu canje.</div></div>';
+  let h='<div class="tourney-card" style="border-color:#00e5ff;text-align:center;margin-bottom:14px;"><div style="font-size:11px;color:#8b949e;">TU SALDO DISPONIBLE</div><div style="font-size:24px;font-weight:900;color:#00e5ff;margin:4px 0;">'+(udb?lp+' LP':'Inicia sesión para canjear')+'</div><div style="font-size:11px;color:#8b949e;">Los LP se restarán automáticamente al confirmar tu canje.<br><strong style="color:#ff1e56;">Nota: Toda carta se entregará mediante intercambio dentro del juego (requiere entregar una carta de la misma rareza y contar con el Polvo Iris necesario).</strong></div></div>';
     h+=CATALOGO.map(it=>{
       const ok=udb&&lp>=it.costo,falta=it.costo-lp;
       return '<div class="premio-card" style="'+(ok?'border-color:#238636;':'')+'"><span class="premio-badge">'+it.badge+'</span><h3 style="font-size:15px;color:#fff;margin-bottom:4px;">'+it.titulo+'</h3><p style="font-size:12px;color:#8b949e;margin-bottom:10px;">'+it.desc+'</p><button class="btn-primary" style="'+(ok?'background:#16a34a;color:#fff;':'background:#21262d;color:#8b949e;opacity:.75;')+'" onclick="canjearLP(\''+it.id+'\')">'+(!udb?'🔒 ENTRA PARA CANJEAR':(ok?'🎁 CANJEAR POR '+it.costo+' LP':'🔒 TE FALTAN '+falta+' LP'))+'</button></div>';
