@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>POKLATINO PVP — Torneos Pokémon TCG Pocket</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#090b10" />
+  <link rel="apple-touch-icon" href="logo.png" />
+
   <style>
     :root { --bg-dark: #090b10; --bg-card: #11151f; --neon-pink: #ff1e56; --neon-pink-glow: rgba(255, 30, 86, 0.35); --gold: #f5b014; --orange-lp: #ff9f1c; --cyan: #00e5ff; --purple-btn: #252038; --purple-border: #4a3f75; --text-main: #f3f4f6; --text-muted: #8b949e; --border-subtle: #1f2636; }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -806,7 +810,128 @@ window.db.ref('candado_sorteo_manual').set(false);
     }
   }
 </script>
+<!-- PANTALLAS VISUALES: RULETA LP, MÁQUINA DE GARRA Y LOGROS -->
+<style>
+  .app-shell { padding-bottom: 128px !important; }
+  .bottom-nav { display: flex !important; flex-direction: column !important; height: auto !important; padding: 6px 8px 8px !important; gap: 6px !important; }
+  .mini-card-box { background: #11151f; border: 1px solid #1f2636; border-radius: 14px; padding: 12px; margin: 10px 12px; }
+  .mini-btn-primary { background: linear-gradient(135deg, #ff1e56, #7c3aed); color: #fff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 900; font-size: 12px; cursor: pointer; width: 100%; box-shadow: 0 4px 12px rgba(255,30,86,0.3); }
+  .mini-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .garra-ctrl-btn { background: #1e293b; border: 1px solid #00e5ff; color: #00e5ff; font-size: 16px; font-weight: 900; border-radius: 10px; padding: 10px; cursor: pointer; user-select: none; }
+  .garra-ctrl-btn:active { background: #00e5ff; color: #090b10; }
+  .logro-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+  .logro-item { background: #0d111a; border: 1px solid #1f2636; border-radius: 12px; padding: 10px; text-align: center; opacity: 0.55; transition: 0.2s; }
+  .logro-item.desbloqueado { opacity: 1; border-color: #f5b014; background: linear-gradient(180deg, rgba(245,176,20,0.14), #0d111a); box-shadow: 0 0 12px rgba(245,176,20,0.2); }
+  .logro-prog-bar { width: 100%; height: 6px; background: #1f2636; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .logro-prog-fill { height: 100%; background: linear-gradient(90deg, #00e5ff, #f5b014); transition: width 0.3s; }
+</style>
 
+<!-- 1. VISTA RULETA LP -->
+<div id="view-ruletalp" class="section-view" style="display: none;">
+  <div class="mini-card-box" style="text-align: center; border-color: #ff1e56;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+      <span style="font-size: 14px; font-weight: 900; color: #fff;">🎰 RULETA DE PREMIOS LP</span>
+      <span id="saldoLpRuleta" style="background: rgba(245,176,20,0.15); border: 1px solid #f5b014; color: #f5b014; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 900;">0 LP</span>
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px;">
+      <button id="tabRuleta50" onclick="cambiarTipoRuletaLP(50)" style="padding: 8px; border-radius: 9px; border: 1px solid #ff1e56; background: rgba(255,30,86,0.25); color: #fff; font-weight: 800; font-size: 11px; cursor: pointer;">🔹 CHICA (50 LP)</button>
+      <button id="tabRuleta100" onclick="cambiarTipoRuletaLP(100)" style="padding: 8px; border-radius: 9px; border: 1px solid #1f2636; background: #0d111a; color: #8b949e; font-weight: 800; font-size: 11px; cursor: pointer;">🔥 GRANDE (100 LP)</button>
+    </div>
+    <div style="position: relative; width: 290px; height: 290px; margin: 0 auto 12px;">
+      <div style="position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 10; font-size: 24px; filter: drop-shadow(0 2px 4px #000);">🔻</div>
+      <canvas id="canvasRuletaLP" width="290" height="290" style="border-radius: 50%; border: 3px solid #f5b014; box-shadow: 0 0 20px rgba(255,30,86,0.35);"></canvas>
+    </div>
+    <div style="margin-bottom: 10px;">
+      <div style="font-size: 10px; color: #8b949e; font-weight: 800; margin-bottom: 6px;">🃏 CARTAS ESPECIALES EN ESTA RULETA:</div>
+      <div id="galeriaCartasRuletaLP" style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;"></div>
+    </div>
+    <button id="btnGirarRuletaLP" class="mini-btn-primary" onclick="girarRuletaLP()">🎰 GIRAR POR 50 LP</button>
+    <div id="resultadoRuletaLPBox" style="display: none; margin-top: 12px; padding: 10px; border-radius: 10px; background: #090b10; border: 1px solid #00e5ff;">
+      <div id="resultadoRuletaLPTexto" style="font-size: 13px; font-weight: 900; color: #00e5ff;"></div>
+      <img id="resultadoRuletaLPImg" src="" style="display: none; width: 90px; height: 125px; object-fit: cover; border-radius: 8px; margin: 8px auto 0; border: 2px solid #f5b014;" />
+    </div>
+  </div>
+
+  <div id="adminRuletaLPPanel" class="mini-card-box" style="display: none; border-color: #f5b014;">
+    <div style="font-size: 12px; font-weight: 900; color: #f5b014; margin-bottom: 8px;">👑 MODO CREADOR: CARTAS DE RULETAS</div>
+    <div style="font-size: 10px; color: #8b949e; margin-bottom: 6px;">Ruleta 50 LP (2 Cartas):</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;">
+      <label style="background:#1e293b; padding:6px; border-radius:8px; font-size:10px; text-align:center; cursor:pointer; color:#fff;">📷 Carta 1 (50 LP)<input type="file" accept="image/*" style="display:none" onchange="subirFotoCartaMini(event, 'r50_0')"></label>
+      <label style="background:#1e293b; padding:6px; border-radius:8px; font-size:10px; text-align:center; cursor:pointer; color:#fff;">📷 Carta 2 (50 LP)<input type="file" accept="image/*" style="display:none" onchange="subirFotoCartaMini(event, 'r50_1')"></label>
+    </div>
+    <div style="font-size: 10px; color: #8b949e; margin-bottom: 6px;">Ruleta 100 LP (4 Cartas):</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px;">
+      <label style="background:#1e293b; padding:6px; border-radius:8px; font-size:10px; text-align:center; cursor:pointer; color:#fff;">📷 Carta 1 (100 LP)<input type="file" accept="image/*" style="display:none" onchange="subirFotoCartaMini(event, 'r100_0')"></label>
+      <label style="background:#1e293b; padding:6px; border-radius:8px; font-size:10px; text-align:center; cursor:pointer; color:#fff;">📷 Carta 2 (100 LP)<input type="file" accept="image/*" style="display:none" onchange="subirFotoCartaMini(event, 'r100_1')"></label>
+      <label style="background:#1e293b; padding:6px; border-radius:8px; font-size:10px; text-align:center; cursor:pointer; color:#fff;">📷 Carta 3 (100 LP)<input type="file" accept="image/*" style="display:none" onchange="subirFotoCartaMini(event, 'r100_2')"></label>
+      <label style="background:#1e293b; padding:6px; border-radius:8px; font-size:10px; text-align:center; cursor:pointer; color:#fff;">📷 Carta 4 (100 LP)<input type="file" accept="image/*" style="display:none" onchange="subirFotoCartaMini(event, 'r100_3')"></label>
+    </div>
+    <div style="font-size: 12px; font-weight: 900; color: #34d399; margin-bottom: 6px;">📦 CARTAS GANADAS POR ENTREGAR:</div>
+    <div id="listaCartasPendientesAdmin" style="display: flex; flex-direction: column; gap: 8px;"></div>
+  </div>
+</div>
+
+<!-- 2. VISTA MÁQUINA DE GARRA -->
+<div id="view-garra" class="section-view" style="display: none;">
+  <div class="mini-card-box" style="text-align: center; border-color: #00e5ff;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+      <span style="font-size: 14px; font-weight: 900; color: #00e5ff;">🕹️ MÁQUINA DE GARRA</span>
+      <span id="tiradasGarraRestantes" style="background: rgba(0,229,255,0.15); border: 1px solid #00e5ff; color: #00e5ff; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 900;">2/2 HOY</span>
+    </div>
+    <div style="font-size: 10px; color: #8b949e; margin-bottom: 8px;">
+      Premios: 5 LP, 10 LP, 30 LP, 40 LP, 🏆 100 LP y 2 Cartas Especiales. ¡Las cápsulas grandes pesan más!
+    </div>
+    <div id="galeriaCartasGarra" style="display: flex; justify-content: center; gap: 8px; margin-bottom: 8px;"></div>
+    <canvas id="canvasGarra" width="320" height="260" style="width: 100%; max-width: 320px; background: radial-gradient(circle at top, #16213e, #090b10); border: 2px solid #00e5ff; border-radius: 12px; display: block; margin: 0 auto;"></canvas>
+    <div style="display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; margin-top: 10px;">
+      <button class="garra-ctrl-btn" onclick="moverGarra(-24)">◀ IZQ</button>
+      <button id="btnSoltarGarra" class="mini-btn-primary" style="background: linear-gradient(135deg, #00e5ff, #10b981); color: #052e16;" onclick="soltarGarra()">⬇ AGARRAR</button>
+      <button class="garra-ctrl-btn" onclick="moverGarra(24)">DER ▶</button>
+    </div>
+    <div id="resultadoGarraBox" style="display: none; margin-top: 10px; padding: 10px; border-radius: 10px; background: #090b10; border: 1px solid #f5b014;">
+      <div id="resultadoGarraTexto" style="font-size: 12px; font-weight: 900; color: #fbbf24;"></div>
+      <img id="resultadoGarraImg" src="" style="display: none; width: 85px; height: 118px; object-fit: cover; border-radius: 8px; margin: 6px auto 0; border: 2px solid #f5b014;" />
+    </div>
+  </div>
+  <div id="adminGarraPanel" class="mini-card-box" style="display: none; border-color: #f5b014;">
+    <div style="font-size: 12px; font-weight: 900; color: #f5b014; margin-bottom: 6px;">👑 MODO CREADOR: CARTAS DE LA GARRA (2)</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+      <label style="background:#1e293b; padding:6px; border-radius:8px; font-size:10px; text-align:center; cursor:pointer; color:#fff;">📷 Carta Garra 1<input type="file" accept="image/*" style="display:none" onchange="subirFotoCartaMini(event, 'garra_0')"></label>
+      <label style="background:#1e293b; padding:6px; border-radius:8px; font-size:10px; text-align:center; cursor:pointer; color:#fff;">📷 Carta Garra 2<input type="file" accept="image/*" style="display:none" onchange="subirFotoCartaMini(event, 'garra_1')"></label>
+    </div>
+  </div>
+</div>
+
+<!-- 3. VISTA TROFEOS Y LOGROS -->
+<div id="view-logros" class="section-view" style="display: none;">
+  <div class="mini-card-box" style="border-color: #f5b014;">
+    <div style="font-size: 14px; font-weight: 900; color: #f5b014; text-align: center;">🏅 EMBLEMAS Y LOGROS TCG POCKET</div>
+    <div style="font-size: 10px; color: #8b949e; text-align: center; margin: 4px 0 10px;">
+      Conéctate a diario y participa en torneos elementales para desbloquear tus insignias de honor.
+    </div>
+
+    <div id="adminLogrosPanel" style="display: none; background: #090b10; border: 1px solid #f5b014; border-radius: 10px; padding: 10px; margin-bottom: 12px;">
+      <div style="font-size: 11px; font-weight: 900; color: #f5b014; margin-bottom: 6px;">👑 SUMAR TORNEO ELEMENTAL A JUGADOR:</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px;">
+        <select id="admLogroJugador" style="background:#1e293b; color:#fff; border:1px solid #334155; border-radius:8px; padding:6px; font-size:11px;"></select>
+        <select id="admLogroTipo" style="background:#1e293b; color:#fff; border:1px solid #334155; border-radius:8px; padding:6px; font-size:11px;">
+          <option value="planta">🌿 Planta</option>
+          <option value="fuego">🔥 Fuego</option>
+          <option value="agua">💧 Agua</option>
+          <option value="rayo">⚡ Rayo</option>
+          <option value="psiquico">👁️ Psíquico</option>
+          <option value="lucha">👊 Lucha</option>
+          <option value="oscuridad">🌑 Oscuridad</option>
+          <option value="metalico">⚙️ Metálico</option>
+          <option value="dragon">🐉 Dragón</option>
+        </select>
+      </div>
+      <button onclick="adminSumarTorneoElemento()" style="width:100%; background:#10b981; color:#052e16; border:none; border-radius:8px; padding:7px; font-weight:900; font-size:11px; cursor:pointer;">+1 TORNEO ELEMENTAL</button>
+    </div>
+
+    <div id="contenedorLogros" class="logro-grid"></div>
+  </div>
+</div>
 
   <footer class="site-footer">
       <div class="footer-brand">POK<span style="color:#ff1e56;">LATINO</span> PVP</div>
@@ -820,15 +945,31 @@ window.db.ref('candado_sorteo_manual').set(false);
 </p>
 
     </footer>
-    <nav class="bottom-nav">
-      <div class="nav-item active" onclick="switchView('ranking', this)"><span class="nav-icon">🏆</span>Ranking</div>
-      <div class="nav-item" onclick="switchView('torneos', this)"><span class="nav-icon">⚔️</span>Torneos</div>
-      <div class="nav-item" onclick="switchView('mazos', this)"><span class="nav-icon">🃏</span>Mazos</div>
-<div class="nav-item" onclick="switchView('sorteo', this); dibujarRuleta();"><span class="nav-icon">🎡</span>Sorteo</div>
-<div class="nav-item" onclick="switchView('premios', this); renderPremios();"><span class="nav-icon">🎁</span>Premios</div>
+<nav class="bottom-nav" style="flex-direction: column; padding: 6px 8px 8px; gap: 6px; height: auto;">
+  <!-- FILA SUPERIOR: Tus pestañas actuales -->
+  <div style="display: flex; justify-content: space-around; align-items: center; width: 100%;">
+    <div class="nav-item active" onclick="switchView('ranking', this)"><span class="nav-icon">🏆</span>Ranking</div>
+    <div class="nav-item" onclick="switchView('torneos', this)"><span class="nav-icon">⚔️</span>Torneos</div>
+    <div class="nav-item" onclick="switchView('mazos', this)"><span class="nav-icon">🃏</span>Mazos</div>
+    <div class="nav-item" onclick="switchView('sorteo', this); if(typeof dibujarRuleta==='function') dibujarRuleta();"><span class="nav-icon">🎡</span>Sorteo</div>
+    <div class="nav-item" onclick="switchView('premios', this); if(typeof renderPremios==='function') renderPremios();"><span class="nav-icon">🎁</span>Premios</div>
+    <div class="nav-item" onclick="switchView('perfil', this)"><span class="nav-icon">👤</span>Perfil</div>
+  </div>
 
-      <div class="nav-item" onclick="switchView('perfil', this)"><span class="nav-icon">👤</span>Perfil</div>
-    </nav>
+  <!-- FILA INFERIOR: 3 Bloques Nuevos (Ruleta LP | Máquina Garra más larga | Logros) -->
+  <div style="display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 6px; width: 100%;">
+    <div class="nav-item" onclick="switchView('ruletalp', this); iniciarModuloRuletaLP();" style="background: linear-gradient(135deg, rgba(255,30,86,0.22), rgba(124,58,237,0.22)); border: 1px solid rgba(255,30,86,0.5); border-radius: 10px; padding: 5px 4px; color: #fff; font-weight: 800; font-size: 10px;">
+      <span style="font-size: 13px;">🎰</span> Ruleta LP
+    </div>
+    <div class="nav-item" onclick="switchView('garra', this); iniciarModuloGarra();" style="background: linear-gradient(135deg, rgba(0,229,255,0.25), rgba(16,185,129,0.25)); border: 1px solid #00e5ff; border-radius: 10px; padding: 5px 6px; color: #fff; font-weight: 900; font-size: 11px; box-shadow: 0 0 10px rgba(0,229,255,0.25);">
+      <span style="font-size: 14px;">🕹️</span> MÁQUINA GARRA
+    </div>
+    <div class="nav-item" onclick="switchView('logros', this); iniciarModuloLogros();" style="background: linear-gradient(135deg, rgba(245,180,20,0.22), rgba(217,119,6,0.22)); border: 1px solid rgba(245,180,20,0.55); border-radius: 10px; padding: 5px 4px; color: #fbbf24; font-weight: 800; font-size: 10px;">
+      <span style="font-size: 13px;">🏅</span> Logros
+    </div>
+  </div>
+</nav>
+    
   </div>
   <div class="modal-backdrop" id="loginModal" onclick="if(event.target===this)closeModal()"><div class="modal-box"></div></div>
   <script>
@@ -4719,6 +4860,546 @@ iniciarFondosTarjetaJugador();
       setTimeout(asegurarReproduccion, 300);
     });
   })();
+</script>
+
+<script>
+  let fotosCartasMinijuegos = {};
+  let tipoRuletaActual = 50;
+  let anguloRuletaLP = 0;
+  let girandoRuletaLP = false;
+
+  if (typeof esModoCreador !== 'function') {
+    window.esModoCreador = function() { return Boolean(typeof isAdmin !== 'undefined' && isAdmin); };
+  }
+
+    function obtenerJugadorActualMini() {
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.userKey) {
+      if (typeof listaCompleta !== 'undefined' && Array.isArray(listaCompleta)) {
+        const actualizado = listaCompleta.find(j => j.userKey === currentUser.userKey);
+        if (actualizado) return actualizado;
+      }
+      return currentUser;
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem('poklatino_user') || 'null');
+      if (saved && saved.userKey) return saved;
+    } catch (e) {}
+    return null;
+  }
+  setTimeout(() => {
+    if (typeof db === 'undefined') return;
+    db.ref('config_minijuegos/cartas').on('value', snap => {
+      fotosCartasMinijuegos = snap.val() || {};
+      renderGaleriasCartasMini();
+      dibujarRuletaLP();
+    });
+
+    db.ref('cartas_ganadas_pendientes').on('value', snap => {
+      const data = snap.val() || {};
+      const cont = document.getElementById('listaCartasPendientesAdmin');
+      if (!cont) return;
+      const keys = Object.keys(data);
+      if (keys.length === 0) {
+        cont.innerHTML = '<div style="font-size:10px; color:#8b949e;">No hay cartas pendientes por entregar.</div>';
+        return;
+      }
+      cont.innerHTML = keys.map(k => {
+        const item = data[k];
+        return `<div style="display:flex; align-items:center; gap:8px; background:#090b10; border:1px solid #1f2636; border-radius:10px; padding:8px;">
+          <img src="${item.foto || ''}" style="width:48px; height:66px; object-fit:cover; border-radius:6px; border:1px solid #f5b014;" />
+          <div style="flex:1; font-size:11px; text-align:left;">
+            <div style="font-weight:900; color:#fff;">👤 ${item.jugador}</div>
+            <div style="color:#00e5ff; font-size:10px;">🆔 ID: ${item.friendId || 'Revisar perfil'}</div>
+            <div style="color:#fbbf24; font-size:10px;">🎮 ${item.origen} (${item.fecha})</div>
+          </div>
+          <button onclick="marcarCartaEntregada('${k}')" style="background:#10b981; color:#052e16; border:none; border-radius:8px; padding:6px 8px; font-weight:900; font-size:10px; cursor:pointer;">✅ Entregada</button>
+        </div>`;
+      }).join('');
+    });
+  }, 1500);
+
+  function subirFotoCartaMini(event, slotKey) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const c = document.createElement('canvas');
+        c.width = 180; c.height = 250;
+        c.getContext('2d').drawImage(img, 0, 0, 180, 250);
+        const base64 = c.toDataURL('image/jpeg', 0.85);
+        db.ref('config_minijuegos/cartas/' + slotKey).set(base64)
+          .then(() => alert("✅ Foto de carta guardada correctamente."));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function registrarCartaGanada(jugador, origen, fotoBase64) {
+    if (typeof db === 'undefined') return;
+    const hoy = new Date().toLocaleDateString('es-PE');
+    db.ref('cartas_ganadas_pendientes').push({
+      jugador: jugador.nickname,
+      userKey: jugador.userKey,
+      friendId: jugador.friendId || jugador.idAmigo || 'Revisar perfil',
+      origen: origen,
+      foto: fotoBase64 || '',
+      fecha: hoy
+    });
+  }
+
+  function marcarCartaEntregada(key) {
+    if (confirm("¿Confirmas que ya enviaste esta carta al jugador en Pokémon TCG Pocket?")) {
+      db.ref('cartas_ganadas_pendientes/' + key).remove();
+    }
+  }
+
+  function renderGaleriasCartasMini() {
+    const galR = document.getElementById('galeriaCartasRuletaLP');
+    if (galR) {
+      const slots = tipoRuletaActual === 50 ? ['r50_0', 'r50_1'] : ['r100_0', 'r100_1', 'r100_2', 'r100_3'];
+      galR.innerHTML = slots.map((s, idx) => {
+        const url = fotosCartasMinijuegos[s];
+        return url
+          ? `<img src="${url}" style="width:54px; height:75px; object-fit:cover; border-radius:6px; border:1px solid #f5b014;" />`
+          : `<div style="width:54px; height:75px; border-radius:6px; border:1px dashed #334155; display:grid; place-items:center; font-size:9px; color:#64748b;">Carta ${idx+1}</div>`;
+      }).join('');
+    }
+    const galG = document.getElementById('galeriaCartasGarra');
+    if (galG) {
+      galG.innerHTML = ['garra_0', 'garra_1'].map((s, idx) => {
+        const url = fotosCartasMinijuegos[s];
+        return url
+          ? `<img src="${url}" style="width:46px; height:64px; object-fit:cover; border-radius:6px; border:1px solid #00e5ff;" />`
+          : `<div style="width:46px; height:64px; border-radius:6px; border:1px dashed #334155; display:grid; place-items:center; font-size:8px; color:#64748b;">Carta ${idx+1}</div>`;
+      }).join('');
+    }
+  }
+  const segmentosRuleta50 = [
+    { label: '🃏 CARTA 1', tipo: 'carta', slot: 'r50_0', prob: 4, color: '#f59e0b' },
+    { label: '❌ NADA', tipo: 'nada', prob: 14, color: '#1e293b' },
+    { label: '+5 LP', tipo: 'lp', valor: 5, prob: 25, color: '#10b981' },
+    { label: '❌ NADA', tipo: 'nada', prob: 14, color: '#0f172a' },
+    { label: '🃏 CARTA 2', tipo: 'carta', slot: 'r50_1', prob: 4, color: '#ec4899' },
+    { label: '❌ NADA', tipo: 'nada', prob: 14, color: '#1e293b' },
+    { label: '+10 LP', tipo: 'lp', valor: 10, prob: 12, color: '#3b82f6' },
+    { label: '❌ NADA', tipo: 'nada', prob: 13, color: '#0f172a' }
+  ];
+
+  const segmentosRuleta100 = [
+    { label: '🃏 CARTA 1', tipo: 'carta', slot: 'r100_0', prob: 2.5, color: '#f59e0b' },
+    { label: '❌ NADA', tipo: 'nada', prob: 9, color: '#1e293b' },
+    { label: '+10 LP', tipo: 'lp', valor: 10, prob: 22, color: '#10b981' },
+    { label: '🃏 CARTA 2', tipo: 'carta', slot: 'r100_1', prob: 2.5, color: '#ec4899' },
+    { label: '❌ NADA', tipo: 'nada', prob: 9, color: '#0f172a' },
+    { label: '+20 LP', tipo: 'lp', valor: 20, prob: 15, color: '#3b82f6' },
+    { label: '🃏 CARTA 3', tipo: 'carta', slot: 'r100_2', prob: 2.5, color: '#8b5cf6' },
+    { label: '❌ NADA', tipo: 'nada', prob: 9, color: '#1e293b' },
+    { label: '+50 LP', tipo: 'lp', valor: 50, prob: 8, color: '#06b6d4' },
+    { label: '🃏 CARTA 4', tipo: 'carta', slot: 'r100_3', prob: 2.5, color: '#f43f5e' },
+    { label: '🔄 GIRO GRATIS', tipo: 'gratis', prob: 10, color: '#eab308' },
+    { label: '❌ NADA', tipo: 'nada', prob: 8, color: '#0f172a' }
+  ];
+
+  function iniciarModuloRuletaLP() {
+    const jug = obtenerJugadorActualMini();
+    const saldoEl = document.getElementById('saldoLpRuleta');
+    if (saldoEl) saldoEl.innerText = jug ? `${jug.lp || 0} LP` : 'Inicia sesión';
+    const adminP = document.getElementById('adminRuletaLPPanel');
+    if (adminP && typeof esModoCreador === 'function') adminP.style.display = esModoCreador() ? 'block' : 'none';
+    renderGaleriasCartasMini();
+    dibujarRuletaLP();
+  }
+
+  function cambiarTipoRuletaLP(costo) {
+    if (girandoRuletaLP) return;
+    tipoRuletaActual = costo;
+    document.getElementById('tabRuleta50').style.borderColor = costo === 50 ? '#ff1e56' : '#1f2636';
+    document.getElementById('tabRuleta50').style.background = costo === 50 ? 'rgba(255,30,86,0.25)' : '#0d111a';
+    document.getElementById('tabRuleta50').style.color = costo === 50 ? '#fff' : '#8b949e';
+    document.getElementById('tabRuleta100').style.borderColor = costo === 100 ? '#ff1e56' : '#1f2636';
+    document.getElementById('tabRuleta100').style.background = costo === 100 ? 'rgba(255,30,86,0.25)' : '#0d111a';
+    document.getElementById('tabRuleta100').style.color = costo === 100 ? '#fff' : '#8b949e';
+    document.getElementById('btnGirarRuletaLP').innerText = `🎰 GIRAR POR ${costo} LP`;
+    document.getElementById('resultadoRuletaLPBox').style.display = 'none';
+    renderGaleriasCartasMini();
+    dibujarRuletaLP();
+  }
+
+  function dibujarRuletaLP() {
+    const canvas = document.getElementById('canvasRuletaLP');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const items = tipoRuletaActual === 50 ? segmentosRuleta50 : segmentosRuleta100;
+    const total = items.length;
+    const arco = (2 * Math.PI) / total;
+    ctx.clearRect(0, 0, 290, 290);
+    for (let i = 0; i < total; i++) {
+      const ang = i * arco;
+      ctx.beginPath();
+      ctx.fillStyle = items[i].color;
+      ctx.moveTo(145, 145);
+      ctx.arc(145, 145, 142, ang, ang + arco);
+      ctx.lineTo(145, 145);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(145, 145);
+      ctx.rotate(ang + arco / 2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.fillText(items[i].label, 132, 4);
+      ctx.restore();
+    }
+  }
+
+  function elegirIndicePonderado(items) {
+    const suma = items.reduce((acc, it) => acc + it.prob, 0);
+    let r = Math.random() * suma;
+    for (let i = 0; i < items.length; i++) {
+      if (r < items[i].prob) return i;
+      r -= items[i].prob;
+    }
+    return 0;
+  }
+
+  function girarRuletaLP() {
+    if (girandoRuletaLP) return;
+    const jug = obtenerJugadorActualMini();
+    if (!jug) { alert("⚠️ Inicia sesión primero para usar tus LP."); return; }
+    const costo = tipoRuletaActual;
+    const saldoActual = jug.lp || 0;
+    if (saldoActual < costo) {
+      alert(`❌ No tienes suficientes LP. Necesitas ${costo} LP y tienes ${saldoActual} LP.`);
+      return;
+    }
+    const nuevoSaldoBase = saldoActual - costo;
+    jug.lp = nuevoSaldoBase;
+    db.ref('jugadores/' + jug.userKey + '/lp').set(nuevoSaldoBase);
+    document.getElementById('saldoLpRuleta').innerText = `${nuevoSaldoBase} LP`;
+
+    girandoRuletaLP = true;
+    document.getElementById('btnGirarRuletaLP').disabled = true;
+    document.getElementById('resultadoRuletaLPBox').style.display = 'none';
+
+    const items = costo === 50 ? segmentosRuleta50 : segmentosRuleta100;
+    const indiceGanado = elegirIndicePonderado(items);
+    const premio = items[indiceGanado];
+
+    const tamSector = 360 / items.length;
+    const centro = (indiceGanado * tamSector) + (tamSector / 2);
+    const destino = (270 - centro + 360) % 360;
+    const base = anguloRuletaLP - (anguloRuletaLP % 360);
+    anguloRuletaLP = base + (360 * 6) + destino;
+
+    const canvas = document.getElementById('canvasRuletaLP');
+    canvas.style.transition = 'transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+    canvas.style.transform = `rotate(${anguloRuletaLP}deg)`;
+
+    setTimeout(() => {
+      girandoRuletaLP = false;
+      document.getElementById('btnGirarRuletaLP').disabled = false;
+      const resBox = document.getElementById('resultadoRuletaLPBox');
+      const resTxt = document.getElementById('resultadoRuletaLPTexto');
+      const resImg = document.getElementById('resultadoRuletaLPImg');
+      resBox.style.display = 'block';
+      resImg.style.display = 'none';
+
+      if (premio.tipo === 'lp') {
+        const finalLP = (jug.lp || 0) + premio.valor;
+        jug.lp = finalLP;
+        db.ref('jugadores/' + jug.userKey + '/lp').set(finalLP);
+        document.getElementById('saldoLpRuleta').innerText = `${finalLP} LP`;
+        resTxt.innerText = `🎉 ¡GANASTE +${premio.valor} LP!`;
+      } else if (premio.tipo === 'gratis') {
+        const finalLP = (jug.lp || 0) + costo;
+        jug.lp = finalLP;
+        db.ref('jugadores/' + jug.userKey + '/lp').set(finalLP);
+        document.getElementById('saldoLpRuleta').innerText = `${finalLP} LP`;
+        resTxt.innerText = `🔄 ¡GIRO GRATIS! Se te devolvieron tus ${costo} LP.`;
+      } else if (premio.tipo === 'carta') {
+        const fotoCarta = fotosCartasMinijuegos[premio.slot] || '';
+        registrarCartaGanada(jug, `Ruleta ${costo} LP`, fotoCarta);
+        resTxt.innerText = `🏆 ¡INCREÍBLE! GANASTE UNA CARTA ESPECIAL. El organizador ya recibió tu premio.`;
+        if (fotoCarta) {
+          resImg.src = fotoCarta;
+          resImg.style.display = 'block';
+        }
+      } else {
+        resTxt.innerText = `💨 No salió premio esta vez. ¡Inténtalo de nuevo!`;
+      }
+    }, 5100);
+  }
+  let garraX = 160;
+  let garraY = 38;
+  let garraEstado = 'idle';
+  let capsulasGarra = [];
+  let capsulaAtrapada = null;
+  let tiradasUsadasHoy = 0;
+
+  function fechaHoyStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+  }
+
+  function generarCapsulasGarra() {
+    capsulasGarra = [
+      { x: 45,  y: 225, r: 16, label: '5 LP',   tipo: 'lp', valor: 5,   dificultad: 0.25, color: '#10b981' },
+      { x: 92,  y: 228, r: 17, label: '🃏 1',   tipo: 'carta', slot: 'garra_0', dificultad: 0.92, color: '#ec4899' },
+      { x: 140, y: 222, r: 16, label: '30 LP',  tipo: 'lp', valor: 30,  dificultad: 0.65, color: '#3b82f6' },
+      { x: 185, y: 226, r: 18, label: '100 LP', tipo: 'lp', valor: 100, dificultad: 0.90, color: '#f59e0b' },
+      { x: 232, y: 224, r: 16, label: '10 LP',  tipo: 'lp', valor: 10,  dificultad: 0.25, color: '#06b6d4' },
+      { x: 276, y: 227, r: 17, label: '🃏 2',   tipo: 'carta', slot: 'garra_1', dificultad: 0.92, color: '#8b5cf6' },
+      { x: 115, y: 200, r: 15, label: '40 LP',  tipo: 'lp', valor: 40,  dificultad: 0.68, color: '#f43f5e' }
+    ];
+  }
+
+  function iniciarModuloGarra() {
+    const adminP = document.getElementById('adminGarraPanel');
+    if (adminP && typeof esModoCreador === 'function') adminP.style.display = esModoCreador() ? 'block' : 'none';
+    renderGaleriasCartasMini();
+    generarCapsulasGarra();
+    dibujarEscenaGarra();
+    const jug = obtenerJugadorActualMini();
+    if (!jug) return;
+    db.ref(`jugadores/${jug.userKey}/garra_diaria`).once('value', snap => {
+      const val = snap.val() || {};
+      tiradasUsadasHoy = (val.fecha === fechaHoyStr()) ? (val.usadas || 0) : 0;
+      actualizarContadorGarraUI();
+    });
+  }
+
+  function actualizarContadorGarraUI() {
+    const restantes = Math.max(0, 2 - tiradasUsadasHoy);
+    const el = document.getElementById('tiradasGarraRestantes');
+    if (el) el.innerText = `${restantes}/2 HOY`;
+    const btn = document.getElementById('btnSoltarGarra');
+    if (btn) btn.disabled = (restantes <= 0 || garraEstado !== 'idle');
+  }
+
+  function moverGarra(dx) {
+    if (garraEstado !== 'idle') return;
+    garraX = Math.max(32, Math.min(288, garraX + dx));
+    dibujarEscenaGarra();
+  }
+
+  function dibujarEscenaGarra() {
+    const canvas = document.getElementById('canvasGarra');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 320, 260);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(10, 12, 300, 6);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(garraX, 15);
+    ctx.lineTo(garraX, garraY);
+    ctx.stroke();
+    ctx.strokeStyle = '#00e5ff';
+    ctx.lineWidth = 3;
+    const apertura = capsulaAtrapada ? 10 : 18;
+    ctx.beginPath();
+    ctx.moveTo(garraX, garraY);
+    ctx.lineTo(garraX - apertura, garraY + 18);
+    ctx.lineTo(garraX - 8, garraY + 30);
+    ctx.moveTo(garraX, garraY);
+    ctx.lineTo(garraX + apertura, garraY + 18);
+    ctx.lineTo(garraX + 8, garraY + 30);
+    ctx.stroke();
+    capsulasGarra.forEach(c => {
+      ctx.beginPath();
+      ctx.fillStyle = c.color;
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(c.label, c.x, c.y + 3);
+    });
+  }
+
+  function soltarGarra() {
+    if (garraEstado !== 'idle') return;
+    const jug = obtenerJugadorActualMini();
+    if (!jug) { alert("⚠️ Inicia sesión primero para jugar en la Máquina de Garra."); return; }
+    if (tiradasUsadasHoy >= 2) {
+      alert("⏳ Ya gastaste tus 2 tiradas diarias. ¡Vuelve mañana!");
+      return;
+    }
+    tiradasUsadasHoy++;
+    db.ref(`jugadores/${jug.userKey}/garra_diaria`).set({
+      fecha: fechaHoyStr(),
+      usadas: tiradasUsadasHoy
+    });
+    actualizarContadorGarraUI();
+
+    garraEstado = 'bajando';
+    capsulaAtrapada = null;
+    let resbalara = false;
+    let puntoResbalonY = 120;
+    document.getElementById('resultadoGarraBox').style.display = 'none';
+
+    const loop = setInterval(() => {
+      if (garraEstado === 'bajando') {
+        garraY += 5;
+        const tocada = capsulasGarra.find(c => Math.hypot(c.x - garraX, c.y - (garraY + 22)) < c.r + 6);
+        if (tocada || garraY >= 205) {
+          if (tocada) {
+            capsulaAtrapada = tocada;
+            resbalara = (Math.random() < tocada.dificultad);
+            puntoResbalonY = 95 + Math.floor(Math.random() * 55);
+          }
+          garraEstado = 'subiendo';
+        }
+      } else if (garraEstado === 'subiendo') {
+        garraY -= 5;
+        if (capsulaAtrapada) {
+          capsulaAtrapada.x = garraX;
+          capsulaAtrapada.y = garraY + 24;
+          if (resbalara && garraY <= puntoResbalonY) {
+            capsulaAtrapada.y = 224;
+            capsulaAtrapada = null;
+          }
+        }
+        if (garraY <= 38) {
+          garraY = 38;
+          garraEstado = 'idle';
+          clearInterval(loop);
+          finalizarTiradaGarra(jug, capsulaAtrapada);
+          capsulaAtrapada = null;
+          actualizarContadorGarraUI();
+        }
+      }
+      dibujarEscenaGarra();
+    }, 30);
+  }
+
+  function finalizarTiradaGarra(jug, premio) {
+    const box = document.getElementById('resultadoGarraBox');
+    const txt = document.getElementById('resultadoGarraTexto');
+    const img = document.getElementById('resultadoGarraImg');
+    box.style.display = 'block';
+    img.style.display = 'none';
+    if (!premio) {
+      txt.innerText = "💨 ¡Uy! La cápsula se resbaló de la garra. ¡Sigue intentando!";
+      return;
+    }
+    capsulasGarra = capsulasGarra.filter(c => c !== premio);
+    dibujarEscenaGarra();
+    if (premio.tipo === 'lp') {
+      const nuevoLP = (jug.lp || 0) + premio.valor;
+      jug.lp = nuevoLP;
+      db.ref('jugadores/' + jug.userKey + '/lp').set(nuevoLP);
+      txt.innerText = `🎉 ¡AGARRASTE +${premio.valor} LP! Ya se sumaron a tu cuenta.`;
+    } else if (premio.tipo === 'carta') {
+      const foto = fotosCartasMinijuegos[premio.slot] || '';
+      registrarCartaGanada(jug, 'Máquina de Garra', foto);
+      txt.innerText = `🏆 ¡PREMIO ÉPICO! Agarraste una Carta Especial. El creador ya recibió tu premio.`;
+      if (foto) {
+        img.src = foto;
+        img.style.display = 'block';
+      }
+    }
+  }
+
+  const TIPOS_TCG_POCKET = [
+    { id: 'planta', nombre: 'Planta', icono: '🌿' },
+    { id: 'fuego', nombre: 'Fuego', icono: '🔥' },
+    { id: 'agua', nombre: 'Agua', icono: '💧' },
+    { id: 'rayo', nombre: 'Rayo', icono: '⚡' },
+    { id: 'psiquico', nombre: 'Psíquico', icono: '👁️' },
+    { id: 'lucha', nombre: 'Lucha', icono: '👊' },
+    { id: 'oscuridad', nombre: 'Oscuridad', icono: '🌑' },
+    { id: 'metalico', nombre: 'Metálico', icono: '⚙️' },
+    { id: 'dragon', nombre: 'Dragón', icono: '🐉' }
+  ];
+
+  setTimeout(() => {
+    const jug = obtenerJugadorActualMini();
+    if (!jug || typeof db === 'undefined') return;
+    const hoy = new Date();
+    const hoyKey = `${hoy.getFullYear()}-${hoy.getMonth()+1}-${hoy.getDate()}`;
+    const ayer = new Date(hoy.getTime() - 86400000);
+    const ayerKey = `${ayer.getFullYear()}-${ayer.getMonth()+1}-${ayer.getDate()}`;
+    db.ref(`jugadores/${jug.userKey}/asistencia`).once('value', snap => {
+      const a = snap.val() || { racha: 0, ultimaFecha: '' };
+      if (a.ultimaFecha === hoyKey) return;
+      const nuevaRacha = (a.ultimaFecha === ayerKey) ? (a.racha + 1) : 1;
+      db.ref(`jugadores/${jug.userKey}/asistencia`).set({ racha: nuevaRacha, ultimaFecha: hoyKey });
+    });
+  }, 3000);
+
+  function iniciarModuloLogros() {
+    const adminP = document.getElementById('adminLogrosPanel');
+    if (adminP && typeof esModoCreador === 'function') {
+      const soyAdmin = esModoCreador();
+      adminP.style.display = soyAdmin ? 'block' : 'none';
+      if (soyAdmin && typeof listaCompleta !== 'undefined') {
+        const sel = document.getElementById('admLogroJugador');
+        sel.innerHTML = listaCompleta.map(j => `<option value="${j.userKey}">${j.nickname}</option>`).join('');
+      }
+    }
+    const jug = obtenerJugadorActualMini();
+    const cont = document.getElementById('contenedorLogros');
+    if (!cont) return;
+    if (!jug) {
+      cont.innerHTML = '<div style="grid-column:1/-1; text-align:center; font-size:11px; color:#8b949e; padding:12px;">Inicia sesión para ver el progreso de tus emblemas.</div>';
+      return;
+    }
+    db.ref(`jugadores/${jug.userKey}`).once('value', snap => {
+      const data = snap.val() || {};
+      const rachaDias = (data.asistencia && data.asistencia.racha) ? data.asistencia.racha : 1;
+      const torneosTipo = data.torneos_tipo || {};
+      const listaEmblemas = [
+        { titulo: 'Fidelidad Absoluta', desc: 'Conéctate 100 días seguidos', icono: '👑', actual: rachaDias, meta: 100 }
+      ];
+      TIPOS_TCG_POCKET.forEach(t => {
+        const cant = torneosTipo[t.id] || 0;
+        listaEmblemas.push({ titulo: `Iniciado ${t.nombre}`, desc: `1 torneo tipo ${t.nombre}`, icono: t.icono, actual: cant, meta: 1 });
+        listaEmblemas.push({ titulo: `Maestro ${t.nombre}`, desc: `10 torneos tipo ${t.nombre}`, icono: `🌟${t.icono}`, actual: cant, meta: 10 });
+      });
+      cont.innerHTML = listaEmblemas.map(e => {
+        const cumplido = e.actual >= e.meta;
+        const pct = Math.min(100, Math.round((e.actual / e.meta) * 100));
+        return `<div class="logro-item ${cumplido ? 'desbloqueado' : ''}">
+          <div style="font-size: 24px; margin-bottom: 4px;">${e.icono}</div>
+          <div style="font-size: 11px; font-weight: 900; color: ${cumplido ? '#fbbf24' : '#fff'};">${e.titulo}</div>
+          <div style="font-size: 9px; color: #8b949e; margin-top: 2px;">${e.desc}</div>
+          <div class="logro-prog-bar"><div class="logro-prog-fill" style="width: ${pct}%;"></div></div>
+          <div style="font-size: 9px; font-weight: 800; color: ${cumplido ? '#34d399' : '#8b949e'}; margin-top: 4px;">
+            ${cumplido ? '✅ DESBLOQUEADO' : `${e.actual} / ${e.meta}`}
+          </div>
+        </div>`;
+      }).join('');
+    });
+  }
+
+  function adminSumarTorneoElemento() {
+    const key = document.getElementById('admLogroJugador').value;
+    const tipo = document.getElementById('admLogroTipo').value;
+    if (!key || !tipo) return;
+    db.ref(`jugadores/${key}/torneos_tipo/${tipo}`).transaction(curr => (curr || 0) + 1).then(() => {
+      alert(`✅ +1 torneo de tipo ${tipo.toUpperCase()} sumado al jugador.`);
+      iniciarModuloLogros();
+    });
+  }
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(reg => console.log('App lista'))
+        .catch(err => console.log('Error:', err));
+    });
+  }
 </script>
 
 </body>
