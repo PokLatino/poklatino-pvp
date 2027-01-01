@@ -877,7 +877,7 @@ window.db.ref('candado_sorteo_manual').set(false);
   <div class="mini-card-box" style="text-align: center; border-color: #00e5ff;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
       <span style="font-size: 14px; font-weight: 900; color: #00e5ff;">🕹️ MÁQUINA DE GARRA</span>
-      <span id="tiradasGarraRestantes" style="background: rgba(0,229,255,0.15); border: 1px solid #00e5ff; color: #00e5ff; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 900;">2/2 HOY</span>
+      <span id="tiradasGarraRestantes" style="background: rgba(0,229,255,0.15); border: 1px solid #00e5ff; color: #00e5ff; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 900;">1/1 HOY</span>
     </div>
     <div style="font-size: 10px; color: #8b949e; margin-bottom: 8px;">
       Premios: 5 LP, 10 LP, 30 LP, 40 LP, 🏆 100 LP y 2 Cartas Especiales. ¡Las cápsulas grandes pesan más!
@@ -5175,9 +5175,9 @@ iniciarFondosTarjetaJugador();
   }
 
   function actualizarContadorGarraUI() {
-    const restantes = Math.max(0, 2 - tiradasUsadasHoy);
+    const restantes = Math.max(0, 1  tiradasUsadasHoy);
     const el = document.getElementById('tiradasGarraRestantes');
-    if (el) el.innerText = `${restantes}/2 HOY`;
+    if (el) el.innerText = `${restantes}/1 HOY`;
     const btn = document.getElementById('btnSoltarGarra');
     if (btn) btn.disabled = (restantes <= 0 || garraEstado !== 'idle');
   }
@@ -5227,12 +5227,12 @@ iniciarFondosTarjetaJugador();
     });
   }
 
-  function soltarGarra() {
+   function soltarGarra() {
     if (garraEstado !== 'idle') return;
     const jug = obtenerJugadorActualMini();
     if (!jug) { alert("⚠️ Inicia sesión primero para jugar en la Máquina de Garra."); return; }
-    if (tiradasUsadasHoy >= 2) {
-      alert("⏳ Ya gastaste tus 2 tiradas diarias. ¡Vuelve mañana!");
+     if (tiradasUsadasHoy >= 1) {
+      alert("⏳ Ya gastaste tu tiro diario. ¡Vuelve mañana!");
       return;
     }
     tiradasUsadasHoy++;
@@ -5251,12 +5251,13 @@ iniciarFondosTarjetaJugador();
     const loop = setInterval(() => {
       if (garraEstado === 'bajando') {
         garraY += 5;
-        const tocada = capsulasGarra.find(c => Math.hypot(c.x - garraX, c.y - (garraY + 22)) < c.r + 6);
+        const tocada = capsulasGarra.find(c => Math.hypot(c.x - garraX, c.y - (garraY + 22)) < Math.max(4, c.r - 3));
         if (tocada || garraY >= 205) {
           if (tocada) {
             capsulaAtrapada = tocada;
-            resbalara = (Math.random() < tocada.dificultad);
-            puntoResbalonY = 95 + Math.floor(Math.random() * 55);
+            const probResbalon = (tocada.tipo === 'carta') ? 0.97 : Math.max(tocada.dificultad || 0.5, 0.45);
+            resbalara = (Math.random() < probResbalon);
+            puntoResbalonY = 85 + Math.floor(Math.random() * 65);
           }
           garraEstado = 'subiendo';
         }
