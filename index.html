@@ -4695,6 +4695,31 @@ iniciarFondosTarjetaJugador();
 
 </script>
 
+<!-- MÚSICA DE FONDO CONTINUA SIN BOTÓN DE PAUSA -->
+<audio id="bgMusicAudio" autoplay loop preload="auto" style="display: none;">
+  <source src="musica.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+  (function() {
+    const audio = document.getElementById('bgMusicAudio');
+    audio.volume = 0.25;
+
+    function asegurarReproduccion() {
+      if (audio.paused) {
+        audio.play().catch(() => {});
+      }
+    }
+
+    window.addEventListener('load', asegurarReproduccion);
+    document.addEventListener('click', asegurarReproduccion);
+    document.addEventListener('touchstart', asegurarReproduccion);
+
+    audio.addEventListener('pause', () => {
+      setTimeout(asegurarReproduccion, 300);
+    });
+  })();
+</script>
 
 </body>
 </html>
