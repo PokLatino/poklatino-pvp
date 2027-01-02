@@ -177,27 +177,41 @@
     await OneSignal.init({
       appId: "0e791e13-7f61-4fdf-9951-29c502801a6d",
       serviceWorkerParam: { scope: "/poklatino-pvp/" },
-      serviceWorkerPath: "/poklatino-pvp/OneSignalSDKWorker.js",
+      serviceWorkerPath: "OneSignalSDKWorker.js",
       notifyButton: {
         enable: true,
         position: 'bottom-right',
-        offset: { bottom: '125px', right: '16px' }
+        offset: { bottom: '130px', right: '16px' }
       },
     });
   });
 
-  window.activarNotificacionesPush = function() {
+  window.activarNotificacionesPush = async function() {
+    if (!('Notification' in window)) {
+      alert("❌ Tu navegador no soporta notificaciones (en iPhone debes agregar primero la app a tu pantalla de inicio).");
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      alert("🚫 Tienes las notificaciones bloqueadas. Toca el candado/ajustes junto a la barra de direcciones y permite las notificaciones.");
+      return;
+    }
+    const perm = await Notification.requestPermission();
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(async function(OneSignal) {
-      await OneSignal.Slidedown.promptPush();
-      if (OneSignal.User && OneSignal.User.PushSubscription) {
-        await OneSignal.User.PushSubscription.optIn();
-      }
-      alert("🔔 ¡Notificaciones activadas en este dispositivo!");
+      try {
+        await OneSignal.Notifications.requestPermission();
+        if (OneSignal.User && OneSignal.User.PushSubscription) {
+          await OneSignal.User.PushSubscription.optIn();
+        }
+      } catch (e) {}
     });
+    if (perm === 'granted') {
+      alert("🔔 ¡Alertas activadas! Ya recibirás notificaciones de los torneos.");
+    } else {
+      alert("ℹ️ Debes darle a 'Permitir' en la ventana del navegador para recibir alertas.");
+    }
   };
 </script>
-
 
 </head>
 
