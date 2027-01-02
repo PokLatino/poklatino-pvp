@@ -1952,7 +1952,7 @@ window.quitarMazoTorneo = (dId) => {
         },
         body: JSON.stringify({
           app_id: "0e791e13-7f61-4fdf-9951-29c502801a6d",
-          included_segments: ["Subscribed Users"],
+          included_segments: ["Total Subscriptions"],
           headings: { en: "⚔️ ¡TORNEO INICIADO!", es: "⚔️ ¡TORNEO INICIADO!" },
           contents: {
             en: "Ya se generaron las llaves de " + (t.nombre || "el torneo") + ". ¡Entra a ver tu rival y sala!",
@@ -2181,7 +2181,7 @@ window.eliminarDeckTorneoAdmin = (uKey, dId) => {
 
 
       	window.crearNuevaLiga = () => { const nombre = document.getElementById('admLigaNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); 
-db.ref('onesignal_key').once('value').then(snap => { const apiKey = snap.val(); if (!apiKey) return; fetch("https://api.onesignal.com/notifications", { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8", "Authorization": "Key " + apiKey }, body: JSON.stringify({ app_id: "0e791e13-7f61-4fdf-9951-29c502801a6d", included_segments: ["Subscribed Users"], headings: { en: "🏆 ¡NUEVO TORNEO ABIERTO!", es: "🏆 ¡NUEVO TORNEO ABIERTO!" }, contents: { en: "Ya puedes inscribirte en " + nombre + ". ¡Cupos limitados!", es: "Ya puedes inscribirte en " + nombre + ". ¡Cupos limitados!" }, url: "https://poklatino.github.io/poklatino-pvp/" }) }); });
+db.ref('onesignal_key').once('value').then(snap => { const apiKey = snap.val(); if (!apiKey) return; fetch("https://api.onesignal.com/notifications", { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8", "Authorization": "Key " + apiKey }, body: JSON.stringify({ app_id: "0e791e13-7f61-4fdf-9951-29c502801a6d", included_segments: ["Total Subscriptions"], headings: { en: "🏆 ¡NUEVO TORNEO ABIERTO!", es: "🏆 ¡NUEVO TORNEO ABIERTO!" }, contents: { en: "Ya puedes inscribirte en " + nombre + ". ¡Cupos limitados!", es: "Ya puedes inscribirte en " + nombre + ". ¡Cupos limitados!" }, url: "https://poklatino.github.io/poklatino-pvp/" }) }); });
 db.ref('ligas/liga_' + Date.now()).set({ nombre, formato: document.getElementById('admLigaFormato').value || "BO3", fecha: document.getElementById('admLigaFecha').value || "Hoy", cupo: parseInt(document.getElementById('admLigaCupo').value) || 64 }).then(() => { alert("✅ Liga publicada"); switchView('torneos', document.querySelectorAll('.nav-item')[1]); }); };
       window.publicarMazoTier = () => { const nombre = document.getElementById('admMazoNombre').value.trim(); if (!nombre) return alert("Pon un nombre"); db.ref('mazos_tier/mazo_' + Date.now()).set({ tier: document.getElementById('admMazoTier').value, nombre, winrate: document.getElementById('admMazoWr').value || "55%", desc: document.getElementById('admMazoDesc').value }).then(() => { alert("✅ Mazo publicado"); switchView('mazos', document.querySelectorAll('.nav-item')[2]); }); };
       window.actualizarPuntosJugador = () => { const key = document.getElementById('admSelectJug').value, delta = parseInt(document.getElementById('admPuntosSumar').value) || 0, res = document.getElementById('admResultado').value, jug = listaCompleta.find(j => j.userKey === key); if (!jug) return; const nuevosLP = Math.max(0, (jug.lp || 0) + delta)
