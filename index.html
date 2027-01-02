@@ -170,6 +170,21 @@
 }
 
 </style>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "0e791e13-7f61-4fdf-9951-29c502801a6d",
+      serviceWorkerParam: { scope: "/poklatino-pvp/" },
+      serviceWorkerPath: "/poklatino-pvp/OneSignalSDKWorker.js",
+      notifyButton: {
+        enable: true,
+      },
+    });
+  });
+</script>
+
 </head>
 
 <body>
@@ -1898,6 +1913,29 @@ window.quitarMazoTorneo = (dId) => {
         if (pedirConfirmacion && t.llaves && !confirm('¿Seguro que deseas volver a mezclar las llaves desde cero? Se borrará el avance actual.')) {
           return;
         }
+
+    // Enviar alerta Push automática al celular de todos los jugadores
+    db.ref('onesignal_key').once('value').then(snap => {
+      const apiKey = snap.val();
+      if (!apiKey) return;
+      fetch("https://api.onesignal.com/notifications", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Authorization": "Key " + apiKey
+        },
+        body: JSON.stringify({
+          app_id: "0e791e13-7f61-4fdf-9951-29c502801a6d",
+          included_segments: ["Subscribed Users"],
+          headings: { en: "⚔️ ¡TORNEO INICIADO!", es: "⚔️ ¡TORNEO INICIADO!" },
+          contents: {
+            en: "Ya se generaron las llaves de " + (t.nombre || "el torneo") + ". ¡Entra a ver tu rival y sala!",
+            es: "Ya se generaron las llaves de " + (t.nombre || "el torneo") + ". ¡Entra a ver tu rival y sala!"
+          },
+          url: "https://poklatino.github.io/poklatino-pvp/"
+        })
+      });
+    });
 
         // Mezcla aleatoria (Algoritmo Fisher-Yates)
         for (let i = lista.length - 1; i > 0; i--) {
