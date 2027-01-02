@@ -914,7 +914,10 @@ window.db.ref('candado_sorteo_manual').set(false);
     <div id="adminLogrosPanel" style="display: none; background: #090b10; border: 1px solid #f5b014; border-radius: 10px; padding: 10px; margin-bottom: 12px;">
       <div style="font-size: 11px; font-weight: 900; color: #f5b014; margin-bottom: 6px;">👑 SUMAR TORNEO ELEMENTAL A JUGADOR:</div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px;">
-        <select id="admLogroJugador" style="background:#1e293b; color:#fff; border:1px solid #334155; border-radius:8px; padding:6px; font-size:11px;"></select>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+  <input id="admLogroBuscar" type="text" placeholder="🔍 Buscar jugador..." oninput="filtrarJugadoresLogros()" style="background:#0f172a;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px;font-size:11px;">
+  <select id="admLogroJugador" style="background:#1e293b;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px;font-size:11px;"></select>
+</div>
         <select id="admLogroTipo" style="background:#1e293b; color:#fff; border:1px solid #334155; border-radius:8px; padding:6px; font-size:11px;">
           <option value="planta">🌿 Planta</option>
           <option value="fuego">🔥 Fuego</option>
@@ -1170,11 +1173,34 @@ window.jugadoresPublicosCache[jug.nickname || nombre] = jug;
       });
 
 
-      window.renderTorneos = function() {
-        const cont = document.getElementById('view-torneos'), keys = Object.keys(torneosData);
-        if (keys.length === 0) { cont.innerHTML = `<div class="tourney-card" style="text-align:center;"><p style="font-size:12px;color:#8b949e;">Aún no hay ligas publicadas.</p></div>`; return; }
+     window.renderTorneos = function() {
+  const cont = document.getElementById('view-torneos'), keys = Object.keys(torneosData);
+  const cartelHorarios = `
+    <div style="background:#090b10; border:1px solid #f5b014; border-radius:12px; padding:12px; margin-bottom:12px;">
+      <div style="font-size:12px; font-weight:900; color:#f5b014; text-align:center; margin-bottom:6px;">
+        📅 DÍAS Y HORARIOS OFICIALES DE TORNEOS
+      </div>
+      <div style="font-size:11px; color:#e2e8f0; text-align:center; line-height:1.4; margin-bottom:8px;">
+        Los torneos regulares se juegan los <b>Lunes, Miércoles y Viernes</b>.<br>
+        <span style="color:#38bdf8;">✨ También habrá torneos especiales que pueden jugarse otros días.</span>
+      </div>
+      <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:8px; font-size:10.5px; color:#cbd5e1; line-height:1.5; margin-bottom:8px;">
+        <div style="color:#f5b014; font-weight:800; margin-bottom:3px; text-align:center;">⏰ INICIO: 8:00 PM (HORA PERÚ)</div>
+        <div>🇵🇪 🇨🇴 🇪🇨 🇵🇦 <b>8:00 PM</b> — Perú, Colombia, Ecuador, Panamá</div>
+        <div>🇲🇽 🇨🇷 🇬🇹 🇭🇳 🇸🇻 🇳🇮 <b>7:00 PM</b> — México (CDMX), Costa Rica, Centroamérica</div>
+        <div>🇻🇪 🇧🇴 🇩🇴 🇵🇷 <b>9:00 PM</b> — Venezuela, Bolivia, Rep. Dominicana, Puerto Rico</div>
+        <div>🇦🇷 🇨🇱 🇺🇾 🇵🇾 🇧🇷 <b>10:00 PM</b> — Argentina, Chile, Uruguay, Paraguay, Brasil</div>
+        <div>🇪🇸 <b>2:00 AM</b> — España</div>
+      </div>
+      <div style="background:rgba(239,68,68,0.12); border:1px solid #ef4444; border-radius:8px; padding:7px; font-size:10.5px; color:#fca5a5; text-align:center; font-weight:700;">
+        ⚠️ REGLA OBLIGATORIA: Si no has enviado la foto de tu deck antes del inicio, serás retirado del torneo o perderás por default.
+      </div>
+    </div>
+  `;
+  if (keys.length === 0) { cont.innerHTML = cartelHorarios + `<div class="tourney-card" style="text-align:center;"><p style="font-size:12px;color:#8b949e;">Aún no hay ligas publicadas.</p></div>`; return; }
+
         
-        cont.innerHTML = keys.reverse().map(id => {
+      cont.innerHTML = cartelHorarios + keys.reverse().map(id => {
           const t = torneosData[id], ins = t.inscritos || {}, listaIns = Object.values(ins), ya = currentUser && ins[currentUser.userKey];
           const cupoMax = parseInt(t.cupo) || 128;
           const lleno = listaIns.length >= cupoMax;
@@ -1255,7 +1281,15 @@ window.jugadoresPublicosCache[jug.nickname || nombre] = jug;
             <h3 style="font-size:14px;margin-bottom:6px;">${t.nombre}</h3>
             <p style="font-size:12px;color:#8b949e;">${t.fecha} • <strong style="color:#00e5ff;">${listaIns.length}</strong>/${cupoMax} inscritos</p>
             <button class="btn-primary" ${(ya || lleno) ? 'disabled style="opacity:0.6;"' : ''} onclick="inscribirLiga('${id}')">${ya ? '✅ YA ESTÁS INSCRITO' : (lleno ? '🔒 CUPO LLENO' : 'INSCRIBIRSE GRATIS')}</button>
-            <div style="margin-top:8px;font-size:11px;color:#8b949e;">Inscritos: ${listaIns.map(x => x.nickname).join(', ') || 'Ninguno'}</div>
+            <div style="margin-top:8px;font-size:11px;color:#8b949e;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+  <span>Inscritos:</span>
+  ${Object.entries(t.inscritos || {}).length ? Object.entries(t.inscritos || {}).map(([key, x]) => `
+    <span style="background:#1c2333;padding:2px 8px;border-radius:12px;color:#fff;display:inline-flex;align-items:center;gap:6px;border:1px solid #30363d;">
+      ${x.nickname}
+      ${isAdmin ? `<button onclick="expulsarDeLiga('${id}', '${key}')" style="background:#ef4444;color:#fff;border:none;border-radius:50%;width:16px;height:16px;font-size:10px;cursor:pointer;line-height:1;">✕</button>` : ''}
+    </span>
+  `).join('') : 'Ninguno'}
+</div>		
             ${htmlLlaves}
             ${isAdmin ? `<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">
               <button class="btn-primary" style="background:#1d4ed8;flex:1;" onclick="generarLlavesAleatorias('${id}', true)">🎲 ${t.llaves ? 'REINICIAR LLAVES' : 'GENERAR LLAVES'}</button>
@@ -1602,7 +1636,7 @@ window.albumAbiertoId = window.albumAbiertoId || null;
               const md = window.misDecksTorneo[dId];
               return `<div style="display:flex;justify-content:space-between;align-items:center;background:#090b10;padding:6px 8px;border-radius:6px;margin-top:5px;border:1px solid #1f2636;">
                 <span style="font-size:11px;color:#fff;font-weight:700;">✅ ${md.nombre}</span>
-                <button onclick="db.ref('decks_torneo/'+currentUser.userKey+'/${dId}').remove()" style="background:#7f1d1d;color:#fff;border:none;border-radius:4px;font-size:9px;padding:3px 7px;cursor:pointer;">✕ Quitar</button>
+                <button onclick="quitarMazoTorneo('${dId}')" style="background:#7f1d1d;color:#fff;border:none;border-radius:4px;font-size:9px;padding:3px 7px;cursor:pointer;">✕ Quitar</button>
               </div>`;
             }).join('')}
           </div>
@@ -1818,29 +1852,39 @@ window.darLikeAlbum = function(ownerKey, albId) {
 
       cargarMisMazosPrivados();
 
+window.inscribirLiga = (id) => {
+  if (!currentUser) return openModal();
+  const t = torneosData[id];
+  if (!t) return;
+  const insActuales = t.inscritos || {};
+  const cupoMax = parseInt(t.cupo) || 128;
 
-      window.inscribirLiga = (id) => {
-        if (!currentUser) return openModal();
-        const t = torneosData[id];
-        if (!t) return;
-        const insActuales = t.inscritos || {};
-        const cupoMax = parseInt(t.cupo) || 128;
+  if (Object.keys(insActuales).length >= cupoMax) {
+    return alert('Este torneo ya alcanzó el límite de participantes.');
+  }
 
-        if (Object.keys(insActuales).length >= cupoMax) {
-          return alert('Este torneo ya alcanzó el límite de participantes.');
-        }
+  db.ref('ligas/' + id + '/inscritos/' + currentUser.userKey).set({
+    nickname: currentUser.nickname,
+    country: currentUser.country || ''
+  });
+};
 
-        db.ref('ligas/' + id + '/inscritos/' + currentUser.userKey).set({
-          nickname: currentUser.nickname,
-          country: currentUser.country || ''
-        }).then(() => {
-          // Si con este jugador se llegó al tope de inscritos, genera las llaves aleatorias automáticamente
-          const totalAhora = Object.keys(insActuales).length + (insActuales[currentUser.userKey] ? 0 : 1);
-          if (totalAhora >= cupoMax && !t.llaves) {
-            setTimeout(() => generarLlavesAleatorias(id, false), 400);
-          }
-        });
-      };
+window.expulsarDeLiga = (ligaId, userKey) => {
+  if (!isAdmin) return;
+  if (!confirm('¿Seguro que deseas eliminar a este jugador del torneo?')) return;
+  db.ref('ligas/' + ligaId + '/inscritos/' + userKey).remove()
+    .catch(err => alert('Error al eliminar: ' + err.message));
+};
+
+window.quitarMazoTorneo = (dId) => {
+  if (!currentUser) return;
+  db.ref('decks_torneo/' + currentUser.userKey + '/' + dId).remove()
+    .then(() => {
+      if (window.misDecksTorneo) delete window.misDecksTorneo[dId];
+      renderMazos();
+    })
+    .catch(err => alert('Error al quitar mazo: ' + err.message));
+};
 
       // Función que mezcla a los jugadores al azar y crea todas las rondas hasta la final
       window.generarLlavesAleatorias = function(id, pedirConfirmacion) {
@@ -3442,7 +3486,7 @@ setInterval(inyectarBannerPremios, 30);
 <div id="modalPerfilPublico" class="modal-overlay" onclick="if(event.target===this) cerrarPerfilPublico()">
   <div class="modal-box" style="text-align: center; position: relative;">	
     
-    <div id="pubAvatar" style="width: 68px; height: 68px; border-radius: 50%; border: 2px solid var(--gold); background: rgba(245,176,20,0.12); color: var(--gold); font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; margin: 4px auto 10px auto;">
+    <div id="pubAvatar" style="width: 68px; height: 68px; border-radius: 50%; background: rgba(245,176,20,0.12); color: var(--gold); font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; margin: 4px auto 10px auto;">
       ?
     </div>
 
@@ -5355,16 +5399,33 @@ const probResbalon = (tocada.tipo === 'carta') ? 0.99 : Math.max(tocada.dificult
     });
   }, 3000);
 
-  function iniciarModuloLogros() {
-    const adminP = document.getElementById('adminLogrosPanel');
-    if (adminP && typeof esModoCreador === 'function') {
-      const soyAdmin = esModoCreador();
-      adminP.style.display = soyAdmin ? 'block' : 'none';
-      if (soyAdmin && typeof listaCompleta !== 'undefined') {
-        const sel = document.getElementById('admLogroJugador');
-        sel.innerHTML = listaCompleta.map(j => `<option value="${j.userKey}">${j.nickname}</option>`).join('');
-      }
+window.filtrarJugadoresLogros = function() {
+  const sel = document.getElementById('admLogroJugador');
+  if (!sel) return;
+  const q = (document.getElementById('admLogroBuscar')?.value || '').toLowerCase().trim();
+  const lista = (window._jugadoresLogros || []).filter(j => j.nickname.toLowerCase().includes(q));
+  sel.innerHTML = lista.length
+    ? lista.map(j => `<option value="${j.userKey}">${j.nickname}</option>`).join('')
+    : '<option value="">Sin resultados</option>';
+};
+
+function iniciarModuloLogros() {
+  const adminP = document.getElementById('adminLogrosPanel');
+  if (adminP && typeof esModoCreador === 'function') {
+    const soyAdmin = esModoCreador();
+    adminP.style.display = soyAdmin ? 'block' : 'none';
+    if (soyAdmin && typeof db !== 'undefined') {
+      db.ref('jugadores').on('value', snap => {
+        const data = snap.val() || {};
+        window._jugadoresLogros = Object.entries(data).map(([key, j]) => ({
+          userKey: key,
+          nickname: j.nickname || key
+        })).sort((a, b) => a.nickname.localeCompare(b.nickname));
+        window.filtrarJugadoresLogros();
+      });
     }
+  }
+
     const jug = obtenerJugadorActualMini();
     const cont = document.getElementById('contenedorLogros');
     if (!cont) return;
