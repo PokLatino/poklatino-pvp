@@ -4978,30 +4978,30 @@ iniciarFondosTarjetaJugador();
       }).join('');
     }
   }
-  const segmentosRuleta50 = [
-    { label: '🃏 CARTA 1', tipo: 'carta', slot: 'r50_0', prob: 4, color: '#f59e0b' },
-    { label: '❌ NADA', tipo: 'nada', prob: 14, color: '#1e293b' },
+   const segmentosRuleta50 = [
+    { label: '🃏 CARTA 1', tipo: 'carta', slot: 'r50_0', prob: 0.5, color: '#f59e0b' },
+    { label: '❌ NADA', tipo: 'nada', prob: 18, color: '#1e293b' },
     { label: '+5 LP', tipo: 'lp', valor: 5, prob: 25, color: '#10b981' },
-    { label: '❌ NADA', tipo: 'nada', prob: 14, color: '#0f172a' },
-    { label: '🃏 CARTA 2', tipo: 'carta', slot: 'r50_1', prob: 4, color: '#ec4899' },
-    { label: '❌ NADA', tipo: 'nada', prob: 14, color: '#1e293b' },
-    { label: '+10 LP', tipo: 'lp', valor: 10, prob: 12, color: '#3b82f6' },
-    { label: '❌ NADA', tipo: 'nada', prob: 13, color: '#0f172a' }
+    { label: '❌ NADA', tipo: 'nada', prob: 18, color: '#0f172a' },
+    { label: '🃏 CARTA 2', tipo: 'carta', slot: 'r50_1', prob: 0.5, color: '#ec4899' },
+    { label: '❌ NADA', tipo: 'nada', prob: 18, color: '#1e293b' },
+    { label: '+10 LP', tipo: 'lp', valor: 10, prob: 6, color: '#3b82f6' },
+    { label: '❌ NADA', tipo: 'nada', prob: 14, color: '#0f172a' }
   ];
 
   const segmentosRuleta100 = [
-    { label: '🃏 CARTA 1', tipo: 'carta', slot: 'r100_0', prob: 2.5, color: '#f59e0b' },
-    { label: '❌ NADA', tipo: 'nada', prob: 9, color: '#1e293b' },
+    { label: '🃏 CARTA 1', tipo: 'carta', slot: 'r100_0', prob: 0.4, color: '#f59e0b' },
+    { label: '❌ NADA', tipo: 'nada', prob: 15, color: '#1e293b' },
     { label: '+10 LP', tipo: 'lp', valor: 10, prob: 22, color: '#10b981' },
-    { label: '🃏 CARTA 2', tipo: 'carta', slot: 'r100_1', prob: 2.5, color: '#ec4899' },
-    { label: '❌ NADA', tipo: 'nada', prob: 9, color: '#0f172a' },
-    { label: '+20 LP', tipo: 'lp', valor: 20, prob: 15, color: '#3b82f6' },
-    { label: '🃏 CARTA 3', tipo: 'carta', slot: 'r100_2', prob: 2.5, color: '#8b5cf6' },
-    { label: '❌ NADA', tipo: 'nada', prob: 9, color: '#1e293b' },
-    { label: '+50 LP', tipo: 'lp', valor: 50, prob: 8, color: '#06b6d4' },
-    { label: '🃏 CARTA 4', tipo: 'carta', slot: 'r100_3', prob: 2.5, color: '#f43f5e' },
-    { label: '🔄 GIRO GRATIS', tipo: 'gratis', prob: 10, color: '#eab308' },
-    { label: '❌ NADA', tipo: 'nada', prob: 8, color: '#0f172a' }
+    { label: '🃏 CARTA 2', tipo: 'carta', slot: 'r100_1', prob: 0.4, color: '#ec4899' },
+    { label: '❌ NADA', tipo: 'nada', prob: 15, color: '#0f172a' },
+    { label: '+20 LP', tipo: 'lp', valor: 20, prob: 10, color: '#3b82f6' },
+    { label: '🃏 CARTA 3', tipo: 'carta', slot: 'r100_2', prob: 0.4, color: '#8b5cf6' },
+    { label: '❌ NADA', tipo: 'nada', prob: 14, color: '#1e293b' },
+    { label: '+50 LP', tipo: 'lp', valor: 50, prob: 2, color: '#06b6d4' },
+    { label: '🃏 CARTA 4', tipo: 'carta', slot: 'r100_3', prob: 0.4, color: '#f43f5e' },
+    { label: '🔄 GIRO GRATIS', tipo: 'gratis', prob: 6, color: '#eab308' },
+    { label: '❌ NADA', tipo: 'nada', prob: 14, color: '#0f172a' }
   ];
 
   function iniciarModuloRuletaLP() {
@@ -5159,12 +5159,25 @@ iniciarFondosTarjetaJugador();
     ];
   }
 
-  function iniciarModuloGarra() {
+   function iniciarModuloGarra() {
     const adminP = document.getElementById('adminGarraPanel');
-    if (adminP && typeof esModoCreador === 'function') adminP.style.display = esModoCreador() ? 'block' : 'none';
+    if (adminP && typeof esModoCreador === 'function') {
+      const soyAdmin = esModoCreador();
+      adminP.style.display = soyAdmin ? 'block' : 'none';
+    }
     renderGaleriasCartasMini();
     generarCapsulasGarra();
     dibujarEscenaGarra();
+
+    if (typeof db !== 'undefined') {
+      db.ref('config_minijuegos/garra_carta_hoy').once('value', snap => {
+        if (snap.val() === fechaHoyStr()) {
+          capsulasGarra = capsulasGarra.filter(c => c.tipo !== 'carta');
+          dibujarEscenaGarra();
+        }
+      });
+    }
+
     const jug = obtenerJugadorActualMini();
     if (!jug) return;
     db.ref(`jugadores/${jug.userKey}/garra_diaria`).once('value', snap => {
@@ -5175,7 +5188,7 @@ iniciarFondosTarjetaJugador();
   }
 
   function actualizarContadorGarraUI() {
-    const restantes = Math.max(0, 1  tiradasUsadasHoy);
+    const restantes = Math.max(0, 1 - tiradasUsadasHoy);
     const el = document.getElementById('tiradasGarraRestantes');
     if (el) el.innerText = `${restantes}/1 HOY`;
     const btn = document.getElementById('btnSoltarGarra');
@@ -5255,7 +5268,7 @@ iniciarFondosTarjetaJugador();
         if (tocada || garraY >= 205) {
           if (tocada) {
             capsulaAtrapada = tocada;
-            const probResbalon = (tocada.tipo === 'carta') ? 0.97 : Math.max(tocada.dificultad || 0.5, 0.45);
+const probResbalon = (tocada.tipo === 'carta') ? 0.99 : Math.max(tocada.dificultad || 0.5, 0.45);
             resbalara = (Math.random() < probResbalon);
             puntoResbalonY = 85 + Math.floor(Math.random() * 65);
           }
@@ -5302,6 +5315,9 @@ iniciarFondosTarjetaJugador();
       db.ref('jugadores/' + jug.userKey + '/lp').set(nuevoLP);
       txt.innerText = `🎉 ¡AGARRASTE +${premio.valor} LP! Ya se sumaron a tu cuenta.`;
     } else if (premio.tipo === 'carta') {
+      db.ref('config_minijuegos/garra_carta_hoy').set(fechaHoyStr());
+      capsulasGarra = capsulasGarra.filter(c => c.tipo !== 'carta');
+      dibujarEscenaGarra();
       const foto = fotosCartasMinijuegos[premio.slot] || '';
       registrarCartaGanada(jug, 'Máquina de Garra', foto);
       txt.innerText = `🏆 ¡PREMIO ÉPICO! Agarraste una Carta Especial. El creador ya recibió tu premio.`;
